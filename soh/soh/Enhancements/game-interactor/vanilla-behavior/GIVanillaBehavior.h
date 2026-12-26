@@ -1246,6 +1246,14 @@ typedef enum {
     // true
     // ```
     // #### `args`
+    // - `*EnFr`
+    VB_SET_FROGS_OCARINA_REWARD,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
     // - `*InterfaceContext`
     VB_SET_HORSEBACK_ARCHERY_AMMO,
 
@@ -2327,6 +2335,39 @@ typedef enum {
     // - `*BossTw`
     // - `*PlayState`
     VB_PLAY_TWINROVA_INTRO_CS,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*s16` getItemId
+    VB_SET_LOST_DOG_ITEM,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*s16` getItemId
+    VB_SET_MAN_ON_ROOF_ITEM,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*s16` getItemId
+    VB_SET_OCARINA_MEMORY_GAME_ITEM,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnSth`
+    // - `*u16` getItemId
+    VB_SET_SKULLTULA_REWARD_ITEM,
 
     // #### `result`
     // ```c

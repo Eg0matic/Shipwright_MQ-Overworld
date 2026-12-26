@@ -1027,6 +1027,7 @@ void EnFr_Deactivate(EnFr* this, PlayState* play) {
         this->actionFunc = EnFr_Idle;
     } else {
         this->actionFunc = EnFr_GiveReward;
+        GameInteractor_Should(VB_SET_FROGS_OCARINA_REWARD, true, this);
         Actor_OfferGetItem(&this->actor, play, this->reward, 30.0f, 100.0f);
     }
 }

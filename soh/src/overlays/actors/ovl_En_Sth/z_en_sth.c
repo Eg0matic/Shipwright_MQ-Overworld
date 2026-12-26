@@ -267,6 +267,7 @@ void EnSth_GivePlayerItem(EnSth* this, PlayState* play) {
             break;
     }
 
+    GameInteractor_Should(VB_SET_SKULLTULA_REWARD_ITEM, true, this, &getItemId);
     Actor_OfferGetItem(&this->actor, play, getItemId, 10000.0f, 50.0f);
 }
 

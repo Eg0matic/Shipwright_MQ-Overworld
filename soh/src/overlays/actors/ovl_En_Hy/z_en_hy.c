@@ -679,7 +679,9 @@ s16 EnHy_UpdateTalkState(PlayState* play, Actor* thisx) {
                     break;
                 case 0x709F:
                     if (GameInteractor_Should(VB_GIVE_ITEM_FROM_LOST_DOG, true, this)) {
-                        EnHy_GiveItem(this, play, Flags_GetInfTable(INFTABLE_191) ? GI_RUPEE_BLUE : GI_HEART_PIECE);
+                        s16 getItemId = Flags_GetInfTable(INFTABLE_191) ? GI_RUPEE_BLUE : GI_HEART_PIECE;
+                        GameInteractor_Should(VB_SET_LOST_DOG_ITEM, true, &getItemId);
+                        EnHy_GiveItem(this, play, getItemId);
                         this->actionFunc = EnHy_WaitDogFoundRewardGiven;
                     }
                     break;
@@ -1085,6 +1087,7 @@ void EnHy_WaitDogFoundRewardGiven(EnHy* this, PlayState* play) {
 void EnHy_FinishGivingDogFoundReward(EnHy* this, PlayState* play) {
     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_DONE) && Message_ShouldAdvance(play)) {
         switch (this->unkGetItemId) {
+            case GI_RUPEE_GOLD:
             case GI_HEART_PIECE:
                 gSaveContext.dogParams = 0;
                 gSaveContext.dogIsLost = false;

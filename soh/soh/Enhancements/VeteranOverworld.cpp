@@ -10,6 +10,7 @@ extern PlayState* gPlayState;
 #include "macros.h"
 #include "variables.h"
 #include "src/overlays/actors/ovl_En_Box/z_en_box.h"
+GetItemEntry ItemTable_RetrieveEntry(s16 modIndex, s16 getItemID);
 }
 
 #define CVAR_VETERAN_NAME CVAR_ENHANCEMENT("VeteranOverworld")

@@ -2330,6 +2330,14 @@ typedef enum {
 
     // #### `result`
     // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*s16` getItemId
+    VB_SET_SKULL_KID_SARIAS_SONG_ITEM,
+
+    // #### `result`
+    // ```c
     // this->work[CS_TIMER_2] >= 120 && this->work[CS_TIMER_2] < 500
     // ```
     // #### `args`

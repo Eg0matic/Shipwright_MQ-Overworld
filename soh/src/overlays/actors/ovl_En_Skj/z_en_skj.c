@@ -1043,7 +1043,9 @@ void EnSkj_SariaSongTalk(EnSkj* this, PlayState* play) {
         } else {
             func_80AFFE24(this);
             if (GameInteractor_Should(VB_GIVE_ITEM_FROM_SKULL_KID_SARIAS_SONG, true, this)) {
-                Actor_OfferGetItem(&this->actor, play, GI_HEART_PIECE, EnSkj_GetItemXzRange(this),
+                s16 getItemId = GI_HEART_PIECE;
+                GameInteractor_Should(VB_SET_SKULL_KID_SARIAS_SONG_ITEM, true, &getItemId);
+                Actor_OfferGetItem(&this->actor, play, getItemId, EnSkj_GetItemXzRange(this),
                                    EnSkj_GetItemYRange(this));
             }
         }
@@ -1061,7 +1063,9 @@ void func_80AFFE44(EnSkj* this, PlayState* play) {
         EnSkj_SetupPostSariasSong(this);
     } else {
         if (GameInteractor_Should(VB_GIVE_ITEM_FROM_SKULL_KID_SARIAS_SONG, true, this)) {
-            Actor_OfferGetItem(&this->actor, play, GI_HEART_PIECE, EnSkj_GetItemXzRange(this),
+            s16 getItemId = GI_HEART_PIECE;
+            GameInteractor_Should(VB_SET_SKULL_KID_SARIAS_SONG_ITEM, true, &getItemId);
+            Actor_OfferGetItem(&this->actor, play, getItemId, EnSkj_GetItemXzRange(this),
                                EnSkj_GetItemYRange(this));
         }
     }

@@ -257,6 +257,7 @@ void EnDntJiji_Talk(EnDntJiji* this, PlayState* play) {
         Message_CloseTextbox(play);
         Player_SetCsActionWithHaltedActors(play, NULL, 7);
         this->actor.parent = NULL;
+        GameInteractor_Should(VB_SET_DEKU_THEATER_ITEM, true, this);
         if (GameInteractor_Should(VB_GIVE_ITEM_FROM_DEKU_THEATER, true, this)) {
             Actor_OfferGetItem(&this->actor, play, this->getItemId, 400.0f, 200.0f);
             this->actionFunc = EnDntJiji_SetupGivePrize;

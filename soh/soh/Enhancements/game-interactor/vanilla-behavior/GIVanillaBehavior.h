@@ -1246,6 +1246,14 @@ typedef enum {
     // true
     // ```
     // #### `args`
+    // - `*EnDntJiji`
+    VB_SET_DEKU_THEATER_ITEM,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
     // - `*EnFr`
     VB_SET_FROGS_OCARINA_REWARD,
 

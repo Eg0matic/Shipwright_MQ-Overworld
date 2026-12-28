@@ -72,9 +72,9 @@ extern "C" s32 VeteranOverworld_BlockPushSpeed(void) {
 
 // The reward offered alongside a charm is a green rupee, whose textbox is replaced below
 static void GrantCharm(Charm charm) {
-    if (!(sCharms & upgrade)) {
-        sCharms |= upgrade;
-        sPendingMessage = upgrade;
+    if (!(sCharms & charm)) {
+        sCharms |= charm;
+        sPendingMessage = charm;
     }
 }
 
@@ -226,7 +226,7 @@ static void RegisterVeteranOverworld() {
         }
     });
 
-    // Only the stick upgrade moves; the Mask of Truth nut upgrade stays
+    // Only the stick charm moves; the Mask of Truth nut charm stays
     COND_VB_SHOULD(VB_SET_DEKU_THEATER_ITEM, enabled, {
         EnDntJiji* scrub = va_arg(args, EnDntJiji*);
         if (scrub->getItemId == GI_STICK_UPGRADE_20 || scrub->getItemId == GI_STICK_UPGRADE_30) {

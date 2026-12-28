@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/Enhancements/AdultMasks.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -13,7 +14,8 @@ extern "C" {
 
 // rando's Masks as Adult setting forces the enhancement on, as logic may require it
 static bool AdultMasksEnabled() {
-    return CVarGetInteger(CVAR_ADULT_MASKS_NAME, 0) || (IS_RANDO && RAND_GET_OPTION(RSK_MASKS_AS_ADULT));
+    return CVarGetInteger(CVAR_ADULT_MASKS_NAME, 0) || (IS_RANDO && RAND_GET_OPTION(RSK_MASKS_AS_ADULT)) ||
+           VeteranOverworld_IsActive();
 }
 
 bool Ship_MasksEquippableAsAdult() {
@@ -42,4 +44,5 @@ static void RegisterAdultMasks() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterAdultMasks, { "IS_RANDO", CVAR_ADULT_MASKS_NAME });
+static RegisterShipInitFunc initFunc(RegisterAdultMasks,
+                                     { "IS_RANDO", CVAR_ADULT_MASKS_NAME, CVAR_VETERAN_NAME, "IS_BOSS_RUSH" });

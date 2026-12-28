@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
@@ -22,19 +23,34 @@ extern SaveContext gSaveContext;
  * This primarily handles speeding up the heavy block lifts (OGC and in the Fire Trial) but also handles skipping
  * the one point cutscene since the two options are so similar in what they do.
  */
+static bool FastLift() {
+    return CVAR_BLOCKLIFT_VALUE || VeteranOverworld_WearingGoron();
+}
+
 void RegisterFasterHeavyBlockLift() {
-    COND_VB_SHOULD(VB_PLAY_ONEPOINT_ACTOR_CS, CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE, {
-        Actor* actor = va_arg(args, Actor*);
+    COND_VB_SHOULD(VB_PLAY_ONEPOINT_ACTOR_CS,
+                   CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE || VeteranOverworld_IsActive(), {
+                       Actor* actor = va_arg(args, Actor*);
+                       if (!FastLift() && !CVAR_SKIP_CUTSCENE_VALUE) {
+                           return;
+                       }
 
-        if (actor->id == ACTOR_BG_HEAVY_BLOCK) {
-            *should = false;
+                       if (actor->id == ACTOR_BG_HEAVY_BLOCK) {
+                           *should = false;
+                       }
+                   });
+
+    COND_VB_SHOULD(VB_FREEZE_LINK_FOR_BLOCK_THROW,
+                   CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE || VeteranOverworld_IsActive(), {
+                       if (FastLift() || CVAR_SKIP_CUTSCENE_VALUE) {
+                           *should = false;
+                       }
+                   });
+
+    COND_VB_SHOULD(VB_PLAY_THROW_ANIMATION, CVAR_BLOCKLIFT_VALUE || VeteranOverworld_IsActive(), {
+        if (!FastLift()) {
+            return;
         }
-    });
-
-    COND_VB_SHOULD(VB_FREEZE_LINK_FOR_BLOCK_THROW, CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE,
-                   { *should = false; });
-
-    COND_VB_SHOULD(VB_PLAY_THROW_ANIMATION, CVAR_BLOCKLIFT_VALUE, {
         Player* player = GET_PLAYER(gPlayState);
         Actor* interactRangeActor = player->interactRangeActor;
         s32 interactActorId = interactRangeActor->id;
@@ -48,14 +64,19 @@ void RegisterFasterHeavyBlockLift() {
         }
     });
 
-    COND_ID_HOOK(OnActorKill, ACTOR_BG_HEAVY_BLOCK, CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE,
+    COND_ID_HOOK(OnActorKill, ACTOR_BG_HEAVY_BLOCK,
+                 CVAR_BLOCKLIFT_VALUE || CVAR_SKIP_CUTSCENE_VALUE || VeteranOverworld_IsActive(),
                  [](void* actor) { Quake_Init(); });
 
-    COND_VB_SHOULD(VB_MOVE_THROWN_ACTOR, CVAR_BLOCKLIFT_VALUE, {
+    COND_VB_SHOULD(VB_MOVE_THROWN_ACTOR, CVAR_BLOCKLIFT_VALUE || VeteranOverworld_IsActive(), {
+        if (!FastLift()) {
+            return;
+        }
         Actor* heldActor = va_arg(args, Actor*);
 
         heldActor->shape.rot.x -= 3510;
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterFasterHeavyBlockLift, { CVAR_BLOCKLIFT_NAME, CVAR_SKIP_CUTSCENE_NAME });
+static RegisterShipInitFunc initFunc(RegisterFasterHeavyBlockLift, { CVAR_BLOCKLIFT_NAME, CVAR_SKIP_CUTSCENE_NAME,
+                                                                     CVAR_VETERAN_NAME, "IS_RANDO", "IS_BOSS_RUSH" });

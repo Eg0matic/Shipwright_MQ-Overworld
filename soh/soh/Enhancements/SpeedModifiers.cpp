@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -84,7 +85,7 @@ static void RegisterSpeedModifiers() {
     });
 
     // Ground run speed target, multiplied in place.
-    COND_VB_SHOULD(VB_PLAYER_MODIFY_RUN_SPEED, speedModifierActive || bunnyHoodActive, {
+    COND_VB_SHOULD(VB_PLAYER_MODIFY_RUN_SPEED, speedModifierActive || bunnyHoodActive || VeteranOverworld_IsActive(), {
         Player* player = va_arg(args, Player*);
         f32* speedTarget = va_arg(args, f32*);
         s16* yawTarget = va_arg(args, s16*);
@@ -108,5 +109,6 @@ static void RegisterSpeedModifiers() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterSpeedModifiers, { "IS_RANDO", CVAR_SPEED_MODIFIER_VALUE_NAME,
-                                                               CVAR_BUNNY_HOOD_NAME, CVAR_SPEED_MODIFIER_JUMP_TOGGLE });
+static RegisterShipInitFunc initFunc(RegisterSpeedModifiers,
+                                     { "IS_RANDO", CVAR_SPEED_MODIFIER_VALUE_NAME, CVAR_BUNNY_HOOD_NAME,
+                                       CVAR_SPEED_MODIFIER_JUMP_TOGGLE, CVAR_VETERAN_NAME });

@@ -220,8 +220,9 @@ void SohMenu::AddMenuEnhancements() {
 
     AddWidget(path, "Veteran Overworld Rewards", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("VeteranOverworld"))
-        .Options(CheckboxOptions().Tooltip("Moves some overworld rewards to new places. Does not affect randomizer or "
-                                           "Boss Rush saves. Takes effect on the next area load."));
+        .Options(CheckboxOptions().Tooltip("Moves some overworld rewards to new places and adds mask upgrades. Turns on "
+                                           "Mask Select, Persistent Masks and Adult Masks. Does not affect randomizer "
+                                           "or Boss Rush saves. Takes effect on the next area load."));
 
     AddWidget(path, "Remember Save Location", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("RememberSaveLocation"))

@@ -1087,7 +1087,7 @@ void EnHy_WaitDogFoundRewardGiven(EnHy* this, PlayState* play) {
 void EnHy_FinishGivingDogFoundReward(EnHy* this, PlayState* play) {
     if ((Message_GetState(&play->msgCtx) == TEXT_STATE_DONE) && Message_ShouldAdvance(play)) {
         switch (this->unkGetItemId) {
-            case GI_RUPEE_GOLD:
+            case GI_RUPEE_GREEN:
             case GI_HEART_PIECE:
                 gSaveContext.dogParams = 0;
                 gSaveContext.dogIsLost = false;

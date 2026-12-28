@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/Enhancements/AdultMasks.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -13,7 +14,7 @@ extern "C" {
 #define CVAR_PERSISTENT_MASKS_NAME CVAR_ENHANCEMENT("PersistentMasks")
 
 static void RegisterPersistentMasks() {
-    bool persistentMasks = CVarGetInteger(CVAR_PERSISTENT_MASKS_NAME, 0);
+    bool persistentMasks = CVarGetInteger(CVAR_PERSISTENT_MASKS_NAME, 0) || VeteranOverworld_IsActive();
 
     // A mask normally comes off the moment it leaves the buttons, keep it on instead
     COND_VB_SHOULD(VB_PLAYER_UNEQUIP_MASK_WITHOUT_BUTTON, persistentMasks, { *should = false; });
@@ -29,4 +30,5 @@ static void RegisterPersistentMasks() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterPersistentMasks, { CVAR_PERSISTENT_MASKS_NAME });
+static RegisterShipInitFunc initFunc(RegisterPersistentMasks,
+                                     { CVAR_PERSISTENT_MASKS_NAME, CVAR_VETERAN_NAME, "IS_RANDO", "IS_BOSS_RUSH" });

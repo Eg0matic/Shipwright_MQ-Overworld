@@ -1,7 +1,10 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/VeteranOverworld.h"
+#include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/OTRGlobals.h"
+#include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
 
 extern "C" {
@@ -18,13 +21,101 @@ extern PlayState* gPlayState;
 GetItemEntry ItemTable_RetrieveEntry(s16 modIndex, s16 getItemID);
 }
 
-#define CVAR_VETERAN_NAME CVAR_ENHANCEMENT("VeteranOverworld")
 #define CVAR_VETERAN_VALUE CVarGetInteger(CVAR_VETERAN_NAME, 0)
 
 // Vanilla params of the generic grotto chests we change (type, item and treasure flag)
 static constexpr s16 DMT_STORMS_GROTTO_CHEST_PARAMS = 0x5AD7;
 static constexpr s16 LW_SHORTCUTS_GROTTO_CHEST_PARAMS = 0x59B4;
 static constexpr s16 DMC_UPPER_GROTTO_CHEST_PARAMS = 0x5CFA;
+
+static constexpr s16 GC_MAZE_LEFT_CHEST_PARAMS = 0x5AC0;
+
+enum MaskUpgrade : uint8_t {
+    UPGRADE_NONE = 0,
+    UPGRADE_BUNNY = 1 << 0,
+    UPGRADE_KEATON = 1 << 1,
+    UPGRADE_GORON = 1 << 2,
+};
+
+static uint8_t sUpgrades = UPGRADE_NONE;
+static uint8_t sPendingMessage = UPGRADE_NONE;
+
+extern "C" s32 VeteranOverworld_IsActive(void) {
+    return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
+}
+
+static bool Wearing(MaskUpgrade upgrade, s32 mask) {
+    return VeteranOverworld_IsActive() && (sUpgrades & upgrade) && gPlayState != NULL &&
+           GET_PLAYER(gPlayState) != NULL && GET_PLAYER(gPlayState)->currentMask == mask;
+}
+
+extern "C" s32 VeteranOverworld_WearingBunny(void) {
+    return Wearing(UPGRADE_BUNNY, PLAYER_MASK_BUNNY);
+}
+
+extern "C" s32 VeteranOverworld_WearingKeaton(void) {
+    return Wearing(UPGRADE_KEATON, PLAYER_MASK_KEATON);
+}
+
+extern "C" s32 VeteranOverworld_WearingGoron(void) {
+    return Wearing(UPGRADE_GORON, PLAYER_MASK_GORON);
+}
+
+extern "C" s32 VeteranOverworld_ClimbSpeed(void) {
+    s32 speed = CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0);
+    return VeteranOverworld_WearingKeaton() ? MAX(speed, 3) : speed;
+}
+
+extern "C" s32 VeteranOverworld_BlockPushSpeed(void) {
+    s32 speed = CVarGetInteger(CVAR_ENHANCEMENT("FasterBlockPush"), 0);
+    return VeteranOverworld_WearingGoron() ? MAX(speed, 3) : speed;
+}
+
+// The reward offered alongside an upgrade is a green rupee, whose textbox is replaced below
+static void GrantUpgrade(MaskUpgrade upgrade) {
+    if (!(sUpgrades & upgrade)) {
+        sUpgrades |= upgrade;
+        sPendingMessage = upgrade;
+    }
+}
+
+static void BuildUpgradeMessage(u16* textId, bool* loadFromMessageTable) {
+    if (sPendingMessage == UPGRADE_NONE || *textId != ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
+        return;
+    }
+
+    std::string text = sPendingMessage == UPGRADE_BUNNY
+                           ? "You earned the %gBunny Hood upgrade%w!^Wear the Bunny Hood to run faster."
+                       : sPendingMessage == UPGRADE_KEATON
+                           ? "You earned the %gKeaton Mask upgrade%w!^Wear the Keaton Mask to climb and crawl faster."
+                           : "You earned the %gGoron Mask upgrade%w!^Wear the Goron Mask to push and lift faster.";
+    CustomMessage msg(text, text, text);
+    msg.Format();
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
+    sPendingMessage = UPGRADE_NONE;
+}
+
+static void InitUpgrades(bool isDebug) {
+    sUpgrades = UPGRADE_NONE;
+    sPendingMessage = UPGRADE_NONE;
+}
+
+static void LoadUpgrades() {
+    SaveManager::Instance->LoadData("upgrades", sUpgrades, (uint8_t)UPGRADE_NONE);
+}
+
+static void SaveUpgrades(const SaveContext& saveContext, int sectionID, bool fullSave) {
+    SaveManager::Instance->SaveData("upgrades", sUpgrades);
+}
+
+static void RegisterVeteranSaveData() {
+    SaveManager::Instance->AddInitFunction(InitUpgrades);
+    SaveManager::Instance->AddLoadFunction("veteranOverworld", 1, LoadUpgrades);
+    SaveManager::Instance->AddSaveFunction("veteranOverworld", 1, SaveUpgrades, true, SECTION_PARENT_NONE);
+}
+
+static RegisterShipInitFunc saveInitFunc(RegisterVeteranSaveData);
 
 static void SetChestItem(EnBox* chest, s16 getItemId) {
     chest->dyna.actor.params = (chest->dyna.actor.params & ~(0x7F << 5)) | (getItemId << 5);
@@ -39,10 +130,23 @@ static void UseLargeChest(EnBox* chest) {
 }
 
 static void RegisterVeteranOverworld() {
-    bool enabled = CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
+    bool enabled = VeteranOverworld_IsActive();
+
+    COND_HOOK(OnOpenText, enabled, BuildUpgradeMessage);
+
+    COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
+        EnBox* chest = va_arg(args, EnBox*);
+        if (gPlayState->sceneNum == SCENE_GORON_CITY && chest->dyna.actor.params == GC_MAZE_LEFT_CHEST_PARAMS) {
+            GrantUpgrade(UPGRADE_GORON);
+        }
+    });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
+        if (gPlayState->sceneNum == SCENE_GORON_CITY && chest->dyna.actor.params == GC_MAZE_LEFT_CHEST_PARAMS) {
+            SetChestItem(chest, GI_RUPEE_GREEN);
+            return;
+        }
         if (gPlayState->sceneNum != SCENE_GROTTOS) {
             return;
         }
@@ -70,13 +174,15 @@ static void RegisterVeteranOverworld() {
 
     COND_VB_SHOULD(VB_SET_MAN_ON_ROOF_ITEM, enabled, {
         s16* getItemId = va_arg(args, s16*);
-        *getItemId = GI_RUPEE_GOLD;
+        *getItemId = GI_RUPEE_GREEN;
+        GrantUpgrade(UPGRADE_KEATON);
     });
 
     COND_VB_SHOULD(VB_SET_LOST_DOG_ITEM, enabled, {
         s16* getItemId = va_arg(args, s16*);
         if (*getItemId == GI_HEART_PIECE) {
-            *getItemId = GI_RUPEE_GOLD;
+            *getItemId = GI_RUPEE_GREEN;
+            GrantUpgrade(UPGRADE_BUNNY);
         }
     });
 

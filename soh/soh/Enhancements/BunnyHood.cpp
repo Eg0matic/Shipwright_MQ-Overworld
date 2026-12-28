@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
@@ -22,7 +23,8 @@ BunnyHoodMode Ship_GetBunnyHoodMode() {
 }
 
 float Ship_GetBunnyHoodRunFactor(Player* player) {
-    if (Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA && player->currentMask == PLAYER_MASK_BUNNY) {
+    if ((Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA || VeteranOverworld_WearingBunny()) &&
+        player->currentMask == PLAYER_MASK_BUNNY) {
         return 1.5f;
     }
     return 1.0f;
@@ -62,7 +64,7 @@ static void RegisterBunnyHood() {
     });
 
     // Faster running can reach a grotto before scene fade-in ends, breaking entrance. Wait for fade to finish.
-    COND_VB_SHOULD(VB_DOOR_ANA_GRAB_PLAYER, bunnyHoodActive, {
+    COND_VB_SHOULD(VB_DOOR_ANA_GRAB_PLAYER, bunnyHoodActive || VeteranOverworld_IsActive(), {
         if (gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {
             *should = false;
         }
@@ -79,4 +81,4 @@ static void RegisterBunnyHood() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME });
+static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_VETERAN_NAME });

@@ -10,6 +10,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/savestate_serialize.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #define FLAGS 0
 
@@ -399,9 +400,9 @@ void BgPoEvent_BlockPush(BgPoEvent* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
 
     this->dyna.actor.speedXZ =
-        this->dyna.actor.speedXZ + (CVarGetInteger(CVAR_ENHANCEMENT("FasterBlockPush"), 0) * 0.3) + 0.5f;
+        this->dyna.actor.speedXZ + (VeteranOverworld_BlockPushSpeed() * 0.3) + 0.5f;
     this->dyna.actor.speedXZ =
-        CLAMP_MAX(this->dyna.actor.speedXZ, 2.0f + (CVarGetInteger(CVAR_ENHANCEMENT("FasterBlockPush"), 0) * 0.5));
+        CLAMP_MAX(this->dyna.actor.speedXZ, 2.0f + (VeteranOverworld_BlockPushSpeed() * 0.5));
     blockStop = Math_StepToF(&blockPushDist, 20.0f, this->dyna.actor.speedXZ);
     displacement = this->direction * blockPushDist;
     this->dyna.actor.world.pos.x = (Math_SinS(this->dyna.unk_158) * displacement) + this->dyna.actor.home.pos.x;
@@ -416,7 +417,7 @@ void BgPoEvent_BlockPush(BgPoEvent* this, PlayState* play) {
         this->dyna.actor.home.pos.z = this->dyna.actor.world.pos.z;
         blockPushDist = 0.0f;
         this->dyna.actor.speedXZ = 0.0f;
-        this->direction = 5 - ((CVarGetInteger(CVAR_ENHANCEMENT("FasterBlockPush"), 0) * 3) / 5);
+        this->direction = 5 - ((VeteranOverworld_BlockPushSpeed() * 3) / 5);
         sBlocksAtRest++;
         this->actionFunc = BgPoEvent_BlockIdle;
         if (this->type == 1) {

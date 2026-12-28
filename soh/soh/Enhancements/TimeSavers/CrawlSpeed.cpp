@@ -1,4 +1,5 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -18,6 +19,11 @@ extern PlayState* gPlayState;
 #define CVAR_GLITCH_AIDING_DEFAULT 0
 #define CVAR_GLITCH_AIDING_VALUE CVarGetInteger(CVAR_GLITCH_AIDING_NAME, CVAR_GLITCH_AIDING_DEFAULT)
 
+static s32 GetCrawlSpeed() {
+    s32 speed = CVAR_CRAWL_SPEED_VALUE;
+    return VeteranOverworld_WearingKeaton() ? MAX(speed, 3) : speed;
+}
+
 extern "C" void ExitCrawlspace(Player* player, PlayState* play) {
     LinkAnimationHeader* animExit = (LinkAnimationHeader*)gPlayerAnim_link_child_tunnel_end;
     LinkAnimationHeader* animEnter = (LinkAnimationHeader*)gPlayerAnim_link_child_tunnel_start;
@@ -25,14 +31,14 @@ extern "C" void ExitCrawlspace(Player* player, PlayState* play) {
     if (player->linearVelocity > 0.0f) {
         // Leaving a crawlspace forwards
         player->actor.shape.rot.y = player->actor.wallYaw + 0x8000;
-        LinkAnimation_Change(play, &player->skelAnime, animExit, ((CVAR_CRAWL_SPEED_VALUE + 1.0f) / 2.0f), 0.0f,
+        LinkAnimation_Change(play, &player->skelAnime, animExit, ((GetCrawlSpeed() + 1.0f) / 2.0f), 0.0f,
                              Animation_GetLastFrame(animExit), ANIMMODE_ONCE, 0.0f);
         Player_StartAnimMovement(play, player, 0x9D);
         OnePointCutscene_Init(play, 9601, 999, NULL, CAM_ID_MAIN);
     } else {
         // Leaving a crawlspace backwards
         player->actor.shape.rot.y = player->actor.wallYaw;
-        LinkAnimation_Change(play, &player->skelAnime, animEnter, -1.0f * ((CVAR_CRAWL_SPEED_VALUE + 1.0f) / 2.0f),
+        LinkAnimation_Change(play, &player->skelAnime, animEnter, -1.0f * ((GetCrawlSpeed() + 1.0f) / 2.0f),
                              Animation_GetLastFrame(animEnter), 0.0f, ANIMMODE_ONCE, 0.0f);
         Player_StartAnimMovement(play, player, 0x9D);
         OnePointCutscene_Init(play, 9602, 999, NULL, CAM_ID_MAIN);
@@ -41,7 +47,7 @@ extern "C" void ExitCrawlspace(Player* player, PlayState* play) {
 
 extern "C" void ExitCrawlspaceCS(PlayState* play, Camera* csCam, int16_t actionParameters, int16_t initTimer,
                                  CutsceneCameraPoint* atPoints, CutsceneCameraPoint* eyePoints) {
-    s16 camCrawlTemp = CVAR_CRAWL_SPEED_VALUE;
+    s16 camCrawlTemp = GetCrawlSpeed();
     s16 camCrawlTimer = initTimer / camCrawlTemp;
 
     OnePointCutscene_SetCsCamPoints(csCam, actionParameters | 0x1000, camCrawlTimer, atPoints, eyePoints);
@@ -50,19 +56,22 @@ extern "C" void ExitCrawlspaceCS(PlayState* play, Camera* csCam, int16_t actionP
 extern "C" void EnterCrawlspace(Player* player, PlayState* play) {
     LinkAnimationHeader* anim = (LinkAnimationHeader*)gPlayerAnim_link_child_tunnel_start;
 
-    LinkAnimation_Change(play, &player->skelAnime, anim, ((CVAR_CRAWL_SPEED_VALUE + 1.0f) / 2.0f), 0.0f,
+    LinkAnimation_Change(play, &player->skelAnime, anim, ((GetCrawlSpeed() + 1.0f) / 2.0f), 0.0f,
                          Animation_GetLastFrame(anim), ANIMMODE_ONCE, 0.0f);
 }
 
 extern "C" void IncreaseCrawlSpeed(Player* player, PlayState* play) {
     Input* sControlInput = &play->state.input[0];
-    player->linearVelocity = sControlInput->rel.stick_y * 0.03f * CVAR_CRAWL_SPEED_VALUE;
+    player->linearVelocity = sControlInput->rel.stick_y * 0.03f * GetCrawlSpeed();
 }
 
 void CrawlSpeed_Register() {
-    bool shouldRegister = CVAR_CRAWL_SPEED_VALUE > 1;
+    bool shouldRegister = CVAR_CRAWL_SPEED_VALUE > 1 || VeteranOverworld_IsActive();
 
     COND_VB_SHOULD(VB_CRAWL_SPEED_EXIT, shouldRegister, {
+        if (GetCrawlSpeed() <= 1) {
+            return;
+        }
         Player* player = GET_PLAYER(gPlayState);
         bool excludeWellBackroom = (player->actor.world.pos.x > 950.0f) && (player->actor.world.pos.x < 1025.0f) &&
                                    (player->actor.world.pos.z > -1510.0f) && (player->actor.world.pos.z < -1490.0f) &&
@@ -77,6 +86,9 @@ void CrawlSpeed_Register() {
     });
 
     COND_VB_SHOULD(VB_CRAWL_SPEED_EXIT_CS, shouldRegister, {
+        if (GetCrawlSpeed() <= 1) {
+            return;
+        }
         Player* player = GET_PLAYER(gPlayState);
         Camera* csCam = va_arg(args, Camera*);
         s16 csId = static_cast<s16>(va_arg(args, int));
@@ -97,12 +109,18 @@ void CrawlSpeed_Register() {
     });
 
     COND_VB_SHOULD(VB_CRAWL_SPEED_ENTER, shouldRegister, {
+        if (GetCrawlSpeed() <= 1) {
+            return;
+        }
         Player* player = GET_PLAYER(gPlayState);
         EnterCrawlspace(player, gPlayState);
         *should = false;
     });
 
     COND_VB_SHOULD(VB_CRAWL_SPEED_INCREASE, shouldRegister, {
+        if (GetCrawlSpeed() <= 1) {
+            return;
+        }
         Player* player = GET_PLAYER(gPlayState);
         bool isMQ = ResourceMgr_IsGameMasterQuest();
         bool boulderExists = !Flags_GetSwitch(gPlayState, 5);
@@ -118,4 +136,5 @@ void CrawlSpeed_Register() {
     });
 }
 
-static RegisterShipInitFunc initFunc(CrawlSpeed_Register, { CVAR_CRAWL_SPEED_NAME });
+static RegisterShipInitFunc initFunc(CrawlSpeed_Register,
+                                     { CVAR_CRAWL_SPEED_NAME, CVAR_VETERAN_NAME, "IS_RANDO", "IS_BOSS_RUSH" });

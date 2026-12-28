@@ -54,9 +54,10 @@ static bool ShouldAmplifyJump(Player* player) {
 static void RegisterSpeedModifiers() {
     bool speedModifierActive = CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f) != 1.0f;
     bool bunnyHoodActive = Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA;
-    bool jumpsClamped =
-        Ship_GetBunnyHoodMode() == BUNNY_HOOD_FAST || (CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f) != 1.0f &&
-                                                       CVarGetInteger(CVAR_SPEED_MODIFIER_JUMP_TOGGLE, 0) == 1);
+    bool jumpsClamped = Ship_GetBunnyHoodMode() == BUNNY_HOOD_FAST ||
+                        (CVarGetFloat(CVAR_SPEED_MODIFIER_VALUE_NAME, 1.0f) != 1.0f &&
+                         CVarGetInteger(CVAR_SPEED_MODIFIER_JUMP_TOGGLE, 0) == 1) ||
+                        VeteranOverworld_IsActive();
 
     static f32 lastRunSpeed = 0.0f;
 

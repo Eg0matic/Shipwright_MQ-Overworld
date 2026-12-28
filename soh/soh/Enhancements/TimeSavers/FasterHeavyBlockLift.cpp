@@ -24,7 +24,7 @@ extern SaveContext gSaveContext;
  * the one point cutscene since the two options are so similar in what they do.
  */
 static bool FastLift() {
-    return CVAR_BLOCKLIFT_VALUE || VeteranOverworld_WearingGoron();
+    return CVAR_BLOCKLIFT_VALUE || VeteranOverworld_HasGoronCharm();
 }
 
 void RegisterFasterHeavyBlockLift() {

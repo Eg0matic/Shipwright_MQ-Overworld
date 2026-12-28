@@ -30,89 +30,86 @@ static constexpr s16 DMC_UPPER_GROTTO_CHEST_PARAMS = 0x5CFA;
 
 static constexpr s16 GC_MAZE_LEFT_CHEST_PARAMS = 0x5AC0;
 
-enum MaskUpgrade : uint8_t {
-    UPGRADE_NONE = 0,
-    UPGRADE_BUNNY = 1 << 0,
-    UPGRADE_KEATON = 1 << 1,
-    UPGRADE_GORON = 1 << 2,
+enum Charm : uint8_t {
+    CHARM_NONE = 0,
+    CHARM_RABBIT = 1 << 0,
+    CHARM_FOX = 1 << 1,
+    CHARM_GORON = 1 << 2,
 };
 
-static uint8_t sUpgrades = UPGRADE_NONE;
-static uint8_t sPendingMessage = UPGRADE_NONE;
+static uint8_t sCharms = CHARM_NONE;
+static uint8_t sPendingMessage = CHARM_NONE;
 
 extern "C" s32 VeteranOverworld_IsActive(void) {
     return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
 }
 
-static bool Wearing(MaskUpgrade upgrade, s32 mask) {
-    return VeteranOverworld_IsActive() && (sUpgrades & upgrade) && gPlayState != NULL &&
-           GET_PLAYER(gPlayState) != NULL && GET_PLAYER(gPlayState)->currentMask == mask;
+static bool HasCharm(Charm charm) {
+    return VeteranOverworld_IsActive() && (sCharms & charm);
 }
 
-extern "C" s32 VeteranOverworld_WearingBunny(void) {
-    return Wearing(UPGRADE_BUNNY, PLAYER_MASK_BUNNY);
+extern "C" s32 VeteranOverworld_HasRabbitCharm(void) {
+    return HasCharm(CHARM_RABBIT);
 }
 
-extern "C" s32 VeteranOverworld_WearingKeaton(void) {
-    return Wearing(UPGRADE_KEATON, PLAYER_MASK_KEATON);
+extern "C" s32 VeteranOverworld_HasFoxCharm(void) {
+    return HasCharm(CHARM_FOX);
 }
 
-extern "C" s32 VeteranOverworld_WearingGoron(void) {
-    return Wearing(UPGRADE_GORON, PLAYER_MASK_GORON);
+extern "C" s32 VeteranOverworld_HasGoronCharm(void) {
+    return HasCharm(CHARM_GORON);
 }
 
 extern "C" s32 VeteranOverworld_ClimbSpeed(void) {
     s32 speed = CVarGetInteger(CVAR_ENHANCEMENT("ClimbSpeed"), 0);
-    return VeteranOverworld_WearingKeaton() ? MAX(speed, 3) : speed;
+    return VeteranOverworld_HasFoxCharm() ? MAX(speed, 3) : speed;
 }
 
 extern "C" s32 VeteranOverworld_BlockPushSpeed(void) {
     s32 speed = CVarGetInteger(CVAR_ENHANCEMENT("FasterBlockPush"), 0);
-    return VeteranOverworld_WearingGoron() ? MAX(speed, 3) : speed;
+    return VeteranOverworld_HasGoronCharm() ? MAX(speed, 3) : speed;
 }
 
-// The reward offered alongside an upgrade is a green rupee, whose textbox is replaced below
-static void GrantUpgrade(MaskUpgrade upgrade) {
-    if (!(sUpgrades & upgrade)) {
-        sUpgrades |= upgrade;
+// The reward offered alongside a charm is a green rupee, whose textbox is replaced below
+static void GrantCharm(Charm charm) {
+    if (!(sCharms & upgrade)) {
+        sCharms |= upgrade;
         sPendingMessage = upgrade;
     }
 }
 
-static void BuildUpgradeMessage(u16* textId, bool* loadFromMessageTable) {
-    if (sPendingMessage == UPGRADE_NONE || *textId != ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
+static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
+    if (sPendingMessage == CHARM_NONE || *textId != ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
         return;
     }
 
-    std::string text = sPendingMessage == UPGRADE_BUNNY
-                           ? "You earned the %gBunny Hood upgrade%w!^Wear the Bunny Hood to run faster."
-                       : sPendingMessage == UPGRADE_KEATON
-                           ? "You earned the %gKeaton Mask upgrade%w!^Wear the Keaton Mask to climb and crawl faster."
-                           : "You earned the %gGoron Mask upgrade%w!^Wear the Goron Mask to push and lift faster.";
+    std::string text = sPendingMessage == CHARM_RABBIT ? "You found the %gRabbit Charm%w!^You now run faster."
+                       : sPendingMessage == CHARM_FOX  ? "You found the %gFox Charm%w!^You now climb and crawl faster."
+                                                       : "You found the %gGoron Charm%w!^You now push and lift faster.";
     CustomMessage msg(text, text, text);
     msg.Format();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
-    sPendingMessage = UPGRADE_NONE;
+    sPendingMessage = CHARM_NONE;
 }
 
-static void InitUpgrades(bool isDebug) {
-    sUpgrades = UPGRADE_NONE;
-    sPendingMessage = UPGRADE_NONE;
+static void InitCharms(bool isDebug) {
+    sCharms = CHARM_NONE;
+    sPendingMessage = CHARM_NONE;
 }
 
-static void LoadUpgrades() {
-    SaveManager::Instance->LoadData("upgrades", sUpgrades, (uint8_t)UPGRADE_NONE);
+static void LoadCharms() {
+    SaveManager::Instance->LoadData("charms", sCharms, (uint8_t)CHARM_NONE);
 }
 
-static void SaveUpgrades(const SaveContext& saveContext, int sectionID, bool fullSave) {
-    SaveManager::Instance->SaveData("upgrades", sUpgrades);
+static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
+    SaveManager::Instance->SaveData("charms", sCharms);
 }
 
 static void RegisterVeteranSaveData() {
-    SaveManager::Instance->AddInitFunction(InitUpgrades);
-    SaveManager::Instance->AddLoadFunction("veteranOverworld", 1, LoadUpgrades);
-    SaveManager::Instance->AddSaveFunction("veteranOverworld", 1, SaveUpgrades, true, SECTION_PARENT_NONE);
+    SaveManager::Instance->AddInitFunction(InitCharms);
+    SaveManager::Instance->AddLoadFunction("veteranOverworld", 1, LoadCharms);
+    SaveManager::Instance->AddSaveFunction("veteranOverworld", 1, SaveCharms, true, SECTION_PARENT_NONE);
 }
 
 static RegisterShipInitFunc saveInitFunc(RegisterVeteranSaveData);
@@ -132,12 +129,12 @@ static void UseLargeChest(EnBox* chest) {
 static void RegisterVeteranOverworld() {
     bool enabled = VeteranOverworld_IsActive();
 
-    COND_HOOK(OnOpenText, enabled, BuildUpgradeMessage);
+    COND_HOOK(OnOpenText, enabled, BuildCharmMessage);
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
         if (gPlayState->sceneNum == SCENE_GORON_CITY && chest->dyna.actor.params == GC_MAZE_LEFT_CHEST_PARAMS) {
-            GrantUpgrade(UPGRADE_GORON);
+            GrantCharm(CHARM_GORON);
         }
     });
 
@@ -175,14 +172,14 @@ static void RegisterVeteranOverworld() {
     COND_VB_SHOULD(VB_SET_MAN_ON_ROOF_ITEM, enabled, {
         s16* getItemId = va_arg(args, s16*);
         *getItemId = GI_RUPEE_GREEN;
-        GrantUpgrade(UPGRADE_KEATON);
+        GrantCharm(CHARM_FOX);
     });
 
     COND_VB_SHOULD(VB_SET_LOST_DOG_ITEM, enabled, {
         s16* getItemId = va_arg(args, s16*);
         if (*getItemId == GI_HEART_PIECE) {
             *getItemId = GI_RUPEE_GREEN;
-            GrantUpgrade(UPGRADE_BUNNY);
+            GrantCharm(CHARM_RABBIT);
         }
     });
 

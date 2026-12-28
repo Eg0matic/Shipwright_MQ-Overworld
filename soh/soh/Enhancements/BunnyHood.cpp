@@ -23,8 +23,8 @@ BunnyHoodMode Ship_GetBunnyHoodMode() {
 }
 
 float Ship_GetBunnyHoodRunFactor(Player* player) {
-    if ((Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA || VeteranOverworld_WearingBunny()) &&
-        player->currentMask == PLAYER_MASK_BUNNY) {
+    if (VeteranOverworld_HasRabbitCharm() ||
+        (Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA && player->currentMask == PLAYER_MASK_BUNNY)) {
         return 1.5f;
     }
     return 1.0f;
@@ -81,4 +81,5 @@ static void RegisterBunnyHood() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterBunnyHood, { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_VETERAN_NAME });
+static RegisterShipInitFunc initFunc(RegisterBunnyHood,
+                                     { "IS_RANDO", CVAR_BUNNY_HOOD_NAME, CVAR_VETERAN_NAME, "IS_BOSS_RUSH" });

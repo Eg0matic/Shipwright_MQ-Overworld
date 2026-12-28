@@ -21,7 +21,7 @@ extern PlayState* gPlayState;
 
 static s32 GetCrawlSpeed() {
     s32 speed = CVAR_CRAWL_SPEED_VALUE;
-    return VeteranOverworld_WearingKeaton() ? MAX(speed, 3) : speed;
+    return VeteranOverworld_HasFoxCharm() ? MAX(speed, 3) : speed;
 }
 
 extern "C" void ExitCrawlspace(Player* player, PlayState* play) {

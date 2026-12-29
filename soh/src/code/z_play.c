@@ -471,9 +471,10 @@ void Play_Init(GameState* thisx) {
     } else if ((gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_KOKIRI_FOREST) && LINK_IS_ADULT &&
                !IS_CUTSCENE_LAYER) {
         gSaveContext.sceneLayer = (Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP)) ? 3 : 2;
-    } else if ((gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_DOMAIN) && LINK_IS_ADULT &&
+    } else if ((gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_DOMAIN ||
+                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_RIVER) && LINK_IS_ADULT &&
                !IS_CUTSCENE_LAYER && Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-        // Healed Domain after the Water Temple. Uses the empty adult night slot; if no mod fills it,
+        // Healed Domain and River after the Water Temple. Uses the empty adult night slot; if no mod fills it,
         // the game falls back to the adult day setup.
         gSaveContext.sceneLayer = SCENE_LAYER_ADULT_NIGHT;
     }

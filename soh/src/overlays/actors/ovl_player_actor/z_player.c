@@ -7,6 +7,7 @@
 #include <libultraship/libultra.h>
 #include "global.h"
 #include "soh/Enhancements/VeteranOverworld.h"
+#include "soh/Enhancements/VeteranMasks.h"
 
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 #include "overlays/actors/ovl_Door_Shutter/z_door_shutter.h"
@@ -12389,19 +12390,12 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
             Matrix_Pop();
     }
 
-    // Our own masks reuse vanilla mask shapes with their own tint; NPCs don't see them
     if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && (this->currentMask == PLAYER_MASK_NONE) &&
         !GameInteractor_InvisibleLinkActive()) {
         if (VeteranOverworld_WearingHeroMask()) {
-            gSPGrayscale(POLY_OPA_DISP++, true);
-            gDPSetGrayscaleColor(POLY_OPA_DISP++, 230, 180, 60, 255);
-            gSPDisplayList(POLY_OPA_DISP++, gLinkChildSkullMaskDL);
-            gSPGrayscale(POLY_OPA_DISP++, false);
+            VeteranMasks_Draw(play, &gVeteranHeadMtxF, true);
         } else if (VeteranOverworld_WearingStoneMask()) {
-            gSPGrayscale(POLY_OPA_DISP++, true);
-            gDPSetGrayscaleColor(POLY_OPA_DISP++, 150, 150, 140, 255);
-            gSPDisplayList(POLY_OPA_DISP++, gLinkChildSpookyMaskDL);
-            gSPGrayscale(POLY_OPA_DISP++, false);
+            VeteranMasks_Draw(play, &gVeteranHeadMtxF, false);
         }
     }
 

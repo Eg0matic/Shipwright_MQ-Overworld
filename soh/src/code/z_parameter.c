@@ -22,6 +22,7 @@
 #include "soh/Enhancements/gameplaystats.h"
 #include "soh/ObjectExtension/ActorMaximumHealth.h"
 #include "soh/Enhancements/speedrun/Speedrun.h"
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #include "message_data_static.h"
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -5427,7 +5428,7 @@ void Interface_Draw(PlayState* play) {
             }
 
             // Render enemy health bar after Z-target to leverage set variables
-            if (CVarGetInteger(CVAR_ENHANCEMENT("EnemyHealthBar"), 0)) {
+            if (CVarGetInteger(CVAR_ENHANCEMENT("EnemyHealthBar"), 0) || VeteranOverworld_WearingHeroMask()) {
                 Interface_DrawEnemyHealthBar(&play->actorCtx.targetCtx, play);
             }
         }

@@ -29,12 +29,13 @@ static constexpr s16 LW_SHORTCUTS_GROTTO_CHEST_PARAMS = 0x59B4;
 static constexpr s16 DMC_UPPER_GROTTO_CHEST_PARAMS = 0x5CFA;
 
 static constexpr s16 GC_MAZE_LEFT_CHEST_PARAMS = 0x5AC0;
+static constexpr s16 GC_MAZE_CENTER_CHEST_PARAMS = 0x5AA2;
 static constexpr s16 CHEST_ITEM_BITS = 0x7F << 5;
 
 // SetChestItem rewrites the item bits, so chests are matched on type and treasure flag only
-static bool IsGoronMazeLeftChest(const Actor* actor) {
+static bool IsGoronMazeChest(const Actor* actor, s16 vanillaParams) {
     return gPlayState->sceneNum == SCENE_GORON_CITY &&
-           (actor->params & ~CHEST_ITEM_BITS) == (GC_MAZE_LEFT_CHEST_PARAMS & ~CHEST_ITEM_BITS);
+           (actor->params & ~CHEST_ITEM_BITS) == (vanillaParams & ~CHEST_ITEM_BITS);
 }
 
 enum Charm : uint8_t {
@@ -42,10 +43,12 @@ enum Charm : uint8_t {
     CHARM_RABBIT = 1 << 0,
     CHARM_FOX = 1 << 1,
     CHARM_GORON = 1 << 2,
+    CHARM_HERO_MASK = 1 << 3,
 };
 
 static uint8_t sCharms = CHARM_NONE;
 static uint8_t sPendingMessage = CHARM_NONE;
+static uint8_t sHeroMaskWorn = 0;
 
 extern "C" s32 VeteranOverworld_IsActive(void) {
     return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
@@ -77,6 +80,30 @@ extern "C" s32 VeteranOverworld_BlockPushSpeed(void) {
     return VeteranOverworld_HasGoronCharm() ? MAX(speed, 3) : speed;
 }
 
+extern "C" s32 VeteranOverworld_WearingHeroMask(void) {
+    return HasCharm(CHARM_HERO_MASK) && sHeroMaskWorn;
+}
+
+// L + D-Pad Up puts the Hero's Mask on or off; it never shares Link's face with a vanilla mask
+static void UpdateHeroMask() {
+    if (!(sCharms & CHARM_HERO_MASK)) {
+        return;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    Input* input = &gPlayState->state.input[0];
+
+    if (CHECK_BTN_ALL(input->cur.button, BTN_L) && CHECK_BTN_ALL(input->press.button, BTN_DUP)) {
+        sHeroMaskWorn = !sHeroMaskWorn;
+        if (sHeroMaskWorn) {
+            player->currentMask = PLAYER_MASK_NONE;
+            gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
+        }
+        Audio_PlayActorSound2(&player->actor, NA_SE_PL_CHANGE_ARMS);
+    } else if (player->currentMask != PLAYER_MASK_NONE) {
+        sHeroMaskWorn = 0;
+    }
+}
+
 // The reward offered alongside a charm is a green rupee, whose textbox is replaced below
 static void GrantCharm(Charm charm) {
     if (!(sCharms & charm)) {
@@ -90,9 +117,11 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
         return;
     }
 
-    std::string text = sPendingMessage == CHARM_RABBIT ? "You found the %gRabbit Charm%w!^You now run faster."
-                       : sPendingMessage == CHARM_FOX  ? "You found the %gFox Charm%w!^You now climb and crawl faster."
-                                                       : "You found the %gGoron Charm%w!^You now push and lift faster.";
+    std::string text = sPendingMessage == CHARM_RABBIT  ? "You found the %gRabbit Charm%w!^You now run faster."
+                       : sPendingMessage == CHARM_FOX   ? "You found the %gFox Charm%w!^You now climb and crawl faster."
+                       : sPendingMessage == CHARM_GORON ? "You found the %gGoron Charm%w!^You now push and lift faster."
+                                                        : "You found the %gHero's Mask%w!^Hold L and press D-Pad Up to "
+                                                          "wear it.^Targeted enemies show their health.";
     CustomMessage msg(text, text, text);
     msg.Format();
     msg.LoadIntoFont();
@@ -103,14 +132,17 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
 static void InitCharms(bool isDebug) {
     sCharms = CHARM_NONE;
     sPendingMessage = CHARM_NONE;
+    sHeroMaskWorn = 0;
 }
 
 static void LoadCharms() {
     SaveManager::Instance->LoadData("charms", sCharms, (uint8_t)CHARM_NONE);
+    SaveManager::Instance->LoadData("heroMaskWorn", sHeroMaskWorn, (uint8_t)0);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
     SaveManager::Instance->SaveData("charms", sCharms);
+    SaveManager::Instance->SaveData("heroMaskWorn", sHeroMaskWorn);
 }
 
 static void RegisterVeteranSaveData() {
@@ -137,17 +169,22 @@ static void RegisterVeteranOverworld() {
     bool enabled = VeteranOverworld_IsActive();
 
     COND_HOOK(OnOpenText, enabled, BuildCharmMessage);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateHeroMask);
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
-        if (IsGoronMazeLeftChest(&chest->dyna.actor)) {
+        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_LEFT_CHEST_PARAMS)) {
             GrantCharm(CHARM_GORON);
+        }
+        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_CENTER_CHEST_PARAMS)) {
+            GrantCharm(CHARM_HERO_MASK);
         }
     });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
-        if (IsGoronMazeLeftChest(&chest->dyna.actor)) {
+        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_LEFT_CHEST_PARAMS) ||
+            IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_CENTER_CHEST_PARAMS)) {
             SetChestItem(chest, GI_RUPEE_GREEN);
             return;
         }

@@ -13,6 +13,8 @@ s32 VeteranOverworld_IsActive(void);
 s32 VeteranOverworld_HasRabbitCharm(void);
 s32 VeteranOverworld_HasFoxCharm(void);
 s32 VeteranOverworld_HasGoronCharm(void);
+// The Hero's Mask is on Link's face.
+s32 VeteranOverworld_WearingHeroMask(void);
 // The player's own setting, raised once the charm is found.
 s32 VeteranOverworld_ClimbSpeed(void);
 s32 VeteranOverworld_BlockPushSpeed(void);

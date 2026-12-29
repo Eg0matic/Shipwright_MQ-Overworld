@@ -12389,6 +12389,15 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
             Matrix_Pop();
     }
 
+    // The Hero's Mask reuses the Skull Mask's shape with its own tint; NPCs don't see it
+    if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && (this->currentMask == PLAYER_MASK_NONE) &&
+        VeteranOverworld_WearingHeroMask() && !GameInteractor_InvisibleLinkActive()) {
+        gSPGrayscale(POLY_OPA_DISP++, true);
+        gDPSetGrayscaleColor(POLY_OPA_DISP++, 230, 180, 60, 255);
+        gSPDisplayList(POLY_OPA_DISP++, gLinkChildSkullMaskDL);
+        gSPGrayscale(POLY_OPA_DISP++, false);
+    }
+
     if ((this->currentBoots == PLAYER_BOOTS_HOVER) && !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
         !(this->stateFlags1 & PLAYER_STATE1_ON_HORSE) && (this->hoverBootsTimer != 0)) {
         s32 sp5C;

@@ -585,6 +585,25 @@ void ObjectKankyo_DrawFairies(ObjectKankyo* this2, PlayState* play2) {
     }
 }
 
+// Adult River and Fountain have their own snowfall until the Water Temple is done
+static u8 ObjectKankyo_SnowTarget(PlayState* play) {
+    Vec3f* pos;
+
+    if (!LINK_IS_ADULT || IS_CUTSCENE_LAYER ||
+        (play->sceneNum != SCENE_ZORAS_RIVER && play->sceneNum != SCENE_ZORAS_FOUNTAIN)) {
+        return play->envCtx.unk_EE[3];
+    }
+    if (Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
+        return 0;
+    }
+    pos = &GET_PLAYER(play)->actor.world.pos;
+    // heavy in the Fountain and past the River's bridge, light on the approach to it
+    if (play->sceneNum == SCENE_ZORAS_FOUNTAIN || pos->x > 3100.0f || (pos->x > 2700.0f && pos->z < -1270.0f)) {
+        return 160;
+    }
+    return (play->envCtx.unk_EE[3] > 0) ? 24 : 0;
+}
+
 void ObjectKankyo_DrawSnow(ObjectKankyo* this2, PlayState* play2) {
     ObjectKankyo* this = this2;
     PlayState* play = play2;
@@ -602,14 +621,23 @@ void ObjectKankyo_DrawSnow(ObjectKankyo* this2, PlayState* play2) {
     s16 i;
     s32 pad;
     s32 pad2;
+    u8 target;
 
     if (!(play->cameraPtrs[0]->unk_14C & 0x100)) {
         OPEN_DISPS(play->state.gfxCtx);
-        if (play->envCtx.unk_EE[2] < play->envCtx.unk_EE[3]) {
+        target = ObjectKankyo_SnowTarget(play);
+        if (target != play->envCtx.unk_EE[3]) {
+            // change within a few seconds as Link moves between zones
+            if (play->envCtx.unk_EE[2] < target) {
+                play->envCtx.unk_EE[2]++;
+            } else if (play->envCtx.unk_EE[2] > target) {
+                play->envCtx.unk_EE[2]--;
+            }
+        } else if (play->envCtx.unk_EE[2] < target) {
             if (play->state.frames % 16 == 0) {
                 play->envCtx.unk_EE[2] += 2;
             }
-        } else if (play->envCtx.unk_EE[2] > play->envCtx.unk_EE[3]) {
+        } else if (play->envCtx.unk_EE[2] > target) {
             if (play->state.frames % 16 == 0) {
                 play->envCtx.unk_EE[2] -= 2;
             }

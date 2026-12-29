@@ -472,10 +472,11 @@ void Play_Init(GameState* thisx) {
                !IS_CUTSCENE_LAYER) {
         gSaveContext.sceneLayer = (Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP)) ? 3 : 2;
     } else if ((gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_DOMAIN ||
-                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_RIVER) && LINK_IS_ADULT &&
-               !IS_CUTSCENE_LAYER && Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-        // Healed Domain and River after the Water Temple. Uses the empty adult night slot; if no mod fills it,
-        // the game falls back to the adult day setup.
+                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_RIVER ||
+                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_FOUNTAIN) &&
+               LINK_IS_ADULT && !IS_CUTSCENE_LAYER && Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
+        // Healed Domain, River and Fountain after the Water Temple. Uses the empty adult night slot; if no mod
+        // fills it, the game falls back to the adult day setup.
         gSaveContext.sceneLayer = SCENE_LAYER_ADULT_NIGHT;
     }
 
@@ -1658,6 +1659,12 @@ void Play_Main(GameState* thisx) {
     if (play->envCtx.unk_EE[2] == 0 && CVarGetInteger(CVAR_GENERAL("LetItSnow"), 0)) {
         play->envCtx.unk_EE[3] = 64;
         Actor_Spawn(&gPlayState->actorCtx, gPlayState, ACTOR_OBJECT_KANKYO, 0, 0, 0, 0, 0, 0, 3);
+    }
+
+    // The adult Fountain has no snow actor of its own. A second spawn removes itself.
+    if (play->envCtx.unk_EE[2] == 0 && play->sceneNum == SCENE_ZORAS_FOUNTAIN && LINK_IS_ADULT && !IS_CUTSCENE_LAYER &&
+        !Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
+        Actor_Spawn(&play->actorCtx, play, ACTOR_OBJECT_KANKYO, 0, -2000.0f, 0, 0, 0, 0, 3);
     }
 
     D_8012D1F8 = &play->state.input[0];

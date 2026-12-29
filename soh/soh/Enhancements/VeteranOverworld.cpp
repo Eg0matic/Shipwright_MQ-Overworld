@@ -63,6 +63,9 @@ enum SwordStage : uint8_t {
     SWORD_STAR_METAL, // from the locked chest in Gerudo Fortress
     SWORD_FORGING,    // left with Medigoron, along with Blue Fire
     SWORD_REFORGED,
+    // Added later, so numbered after the rest to keep older saves' meaning
+    SWORD_NEEDS_CODEX, // Medigoron has seen the metal and doesn't know how to work it
+    SWORD_CODEX,       // dug up by Dampe
 };
 
 static uint8_t sSwordStage = SWORD_NONE;
@@ -71,6 +74,7 @@ static uint8_t sMagicBoomerang = 0;
 static bool sJustForged = false;
 static std::string sQuestMessage;
 static uint8_t sCasingBroken = 0;
+static bool sCodexDug = false;
 
 // The locked chest on the prison roof of Gerudo Fortress, its stone casing, and the flags they use.
 // 0x3A is a temporary switch flag, so breaking the casing is remembered in our own save data.
@@ -219,7 +223,11 @@ static void UpdateBoomerangIcon(bool magic) {
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
 // L + D-Pad Left moves the sword quest on one step
 static void UpdateTestShortcuts() {
-    static const char* stageNames[] = { "not started", "Gerudo key", "Star Metal", "at Medigoron", "reforged" };
+    // In quest order, which is not the order of their numbers
+    static const uint8_t order[] = { SWORD_NONE,  SWORD_KEY,     SWORD_STAR_METAL, SWORD_NEEDS_CODEX,
+                                     SWORD_CODEX, SWORD_FORGING, SWORD_REFORGED };
+    static const char* stageNames[] = { "not started", "Gerudo key",   "Star Metal", "needs the Codex",
+                                        "Codex found", "at Medigoron", "reforged" };
     Input* input = &gPlayState->state.input[0];
 
     if (!CHECK_BTN_ALL(input->cur.button, BTN_L)) {
@@ -228,7 +236,11 @@ static void UpdateTestShortcuts() {
     if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT)) {
         sMagicBoomerang = !sMagicBoomerang;
     } else if (CHECK_BTN_ALL(input->press.button, BTN_DLEFT)) {
-        sSwordStage = (sSwordStage + 1) % (SWORD_REFORGED + 1);
+        size_t step = 0;
+        while (step < ARRAY_COUNT(order) - 1 && order[step] != sSwordStage) {
+            step++;
+        }
+        sSwordStage = order[(step + 1) % ARRAY_COUNT(order)];
         sJustForged = false;
         if (sSwordStage == SWORD_NONE) {
             sCasingBroken = 0;
@@ -238,9 +250,13 @@ static void UpdateTestShortcuts() {
         return;
     }
     Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
+    size_t named = 0;
+    while (named < ARRAY_COUNT(order) - 1 && order[named] != sSwordStage) {
+        named++;
+    }
     Notification::Emit({
         .message =
-            std::string("Sword: ") + stageNames[sSwordStage] + ". Magic Boomerang: " + (sMagicBoomerang ? "yes" : "no"),
+            std::string("Sword: ") + stageNames[named] + ". Magic Boomerang: " + (sMagicBoomerang ? "yes" : "no"),
     });
 }
 
@@ -270,13 +286,19 @@ static void BuildMedigoronMessage(u16* textId, bool* loadFromMessageTable) {
 
     std::string text;
     if (sSwordStage == SWORD_STAR_METAL) {
+        sSwordStage = SWORD_NEEDS_CODEX;
+        text = "Star metal! But I don't know the secret of working it...^I've heard the %pSheikah smiths%w of old "
+               "did wonders with it. Some rest in Kakariko's graveyard. Dampe digs there at night.";
+    } else if (sSwordStage == SWORD_NEEDS_CODEX) {
+        text = "Find the secret of the %pSheikah smiths%w. Try the graveyard in Kakariko, when Dampe is digging.";
+    } else if (sSwordStage == SWORD_CODEX) {
         if (UseBlueFire()) {
             sSwordStage = SWORD_FORGING;
             sJustForged = true;
-            text = "%rBlue Fire%w AND star metal? Now THAT I can work with!^Leave your sword to me. "
-                   "Go for a walk and come back.";
+            text = "The Codex! And you've brought %rBlue Fire%w, just what it calls for!^"
+                   "Leave your sword to me. Go for a walk and come back.";
         } else {
-            text = "That's star metal! It'd crack if I cooled it in water...^Bring me %rBlue Fire%w in a bottle.";
+            text = "The Codex! It says star metal must be cooled in %rBlue Fire%w...^Bring me some in a bottle.";
         }
     } else if (sSwordStage == SWORD_FORGING) {
         if (sJustForged) {
@@ -292,6 +314,21 @@ static void BuildMedigoronMessage(u16* textId, bool* loadFromMessageTable) {
     msg.AutoFormat();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
+}
+
+// Dampe's next good dig turns up the Codex instead of a rupee. With nothing dropped, the game
+// says "nothing here", and that textbox is the one replaced.
+static void BuildCodexMessage(u16* textId, bool* loadFromMessageTable) {
+    if (!sCodexDug || *textId != 0x501A) {
+        return;
+    }
+    std::string text = "Dampe's shovel strikes a rotten box... Inside is a %pSwordsmith's Codex%w!^"
+                       "A Goron smith will want to see this.";
+    CustomMessage msg(text, text, text);
+    msg.AutoFormat();
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
+    sCodexDug = false;
 }
 
 // L + D-Pad Up cycles none, Hero's Mask, Stone Mask (those found); never alongside a vanilla mask
@@ -380,6 +417,7 @@ static void InitCharms(bool isDebug) {
     sJustForged = false;
     sQuestMessage.clear();
     sCasingBroken = 0;
+    sCodexDug = false;
 }
 
 static void LoadCharms() {
@@ -425,6 +463,14 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnPlayerUpdate, enabled, UpdateOwnMasks);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateTestShortcuts);
     COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
+    COND_HOOK(OnOpenText, enabled, BuildCodexMessage);
+    COND_VB_SHOULD(VB_BE_VALID_GRAVEDIGGING_SPOT, enabled, {
+        if (*should && sSwordStage == SWORD_NEEDS_CODEX) {
+            sSwordStage = SWORD_CODEX;
+            sCodexDug = true;
+            *should = false;
+        }
+    });
     COND_HOOK(OnSceneInit, enabled, [](int16_t sceneNum) { sJustForged = false; });
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {

@@ -19,7 +19,7 @@ jobs:
       with:
         max-size: "2G"
         evict-old-files: job
-        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
         key: ${{ runner.os }}-otr-ccache-${{ github.ref }}-${{ github.sha }}
         restore-keys: |
           ${{ runner.os }}-otr-ccache-${{ github.ref }}
@@ -61,7 +61,7 @@ jobs:
         key: ${{ runner.os }} # ccache-macos-{{ timestamp }}
         max-size: "2G"
         evict-old-files: job
-        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
     - name: Download soh.o2r
       uses: actions/download-artifact@v8
       with:
@@ -103,7 +103,7 @@ jobs:
       with:
         max-size: "2G"
         evict-old-files: job
-        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
         key: ${{ runner.os }}-ccache-${{ github.ref }}-${{ github.sha }}
         restore-keys: |
           ${{ runner.os }}-ccache-${{ github.ref }}
@@ -175,7 +175,7 @@ jobs:
         name: soh-linux
         path: soh.appimage
     - name: Save Cache deps folder
-      if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+      if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
       uses: actions/cache/save@v5
       with:
         key: ${{ steps.restore-cache-deps.outputs.cache-primary-key }}
@@ -198,7 +198,7 @@ jobs:
       with:
         max-size: "2G"
         evict-old-files: job
-        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+        save: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
         key: ${{ runner.os }}-ccache-${{ github.ref }}-${{ github.sha }}
         restore-keys: |
           ${{ runner.os }}-ccache-${{ github.ref }}
@@ -248,7 +248,7 @@ jobs:
           soh-windows/**/soh.o2r
         if-no-files-found: error
     - name: Save Cache VCPKG folder
-      if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'mq-overworld' }}
+      if: ${{ github.ref_name == github.event.repository.default_branch || github.ref_name == 'seven-years-decay' }}
       uses: actions/cache/save@v5
       with:
         key: ${{ steps.restore-cache-vcpkg.outputs.cache-primary-key }}

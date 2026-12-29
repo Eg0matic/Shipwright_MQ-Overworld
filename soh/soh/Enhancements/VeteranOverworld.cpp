@@ -29,6 +29,13 @@ static constexpr s16 LW_SHORTCUTS_GROTTO_CHEST_PARAMS = 0x59B4;
 static constexpr s16 DMC_UPPER_GROTTO_CHEST_PARAMS = 0x5CFA;
 
 static constexpr s16 GC_MAZE_LEFT_CHEST_PARAMS = 0x5AC0;
+static constexpr s16 CHEST_ITEM_BITS = 0x7F << 5;
+
+// SetChestItem rewrites the item bits, so chests are matched on type and treasure flag only
+static bool IsGoronMazeLeftChest(const Actor* actor) {
+    return gPlayState->sceneNum == SCENE_GORON_CITY &&
+           (actor->params & ~CHEST_ITEM_BITS) == (GC_MAZE_LEFT_CHEST_PARAMS & ~CHEST_ITEM_BITS);
+}
 
 enum Charm : uint8_t {
     CHARM_NONE = 0,
@@ -133,14 +140,14 @@ static void RegisterVeteranOverworld() {
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
-        if (gPlayState->sceneNum == SCENE_GORON_CITY && chest->dyna.actor.params == GC_MAZE_LEFT_CHEST_PARAMS) {
+        if (IsGoronMazeLeftChest(&chest->dyna.actor)) {
             GrantCharm(CHARM_GORON);
         }
     });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
-        if (gPlayState->sceneNum == SCENE_GORON_CITY && chest->dyna.actor.params == GC_MAZE_LEFT_CHEST_PARAMS) {
+        if (IsGoronMazeLeftChest(&chest->dyna.actor)) {
             SetChestItem(chest, GI_RUPEE_GREEN);
             return;
         }

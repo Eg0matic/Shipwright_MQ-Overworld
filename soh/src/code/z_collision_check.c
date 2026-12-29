@@ -1,3 +1,4 @@
+#include "soh/Enhancements/VeteranOverworld.h"
 #include "global.h"
 #include "vt.h"
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
@@ -2989,6 +2990,12 @@ void CollisionCheck_SetInfoGetDamageTable(CollisionCheckInfo* info, s32 index, C
     CollisionCheck_SetInfo2(info, DamageTable_Get(index), init);
 }
 
+// A reforged Kokiri Sword hits twice as hard. Only attacks made purely of its own flags count.
+static s32 CollisionCheck_IsReforgedSword(u32 dmgFlags) {
+    return dmgFlags != 0 && !(dmgFlags & ~(DMG_SLASH_KOKIRI | DMG_SPIN_KOKIRI | DMG_JUMP_KOKIRI)) &&
+           VeteranOverworld_HasReforgedSword();
+}
+
 /**
  * Apply AC damage effect
  */
@@ -3023,6 +3030,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
 
         damage = tbl->table[i] & 0xF;
         collider->actor->colChkInfo.damageEffect = tbl->table[i] >> 4 & 0xF;
+    }
+    if (CollisionCheck_IsReforgedSword(info->acHitInfo->toucher.dmgFlags)) {
+        damage *= 2;
     }
     if (!(collider->acFlags & AC_HARD)) {
         collider->actor->colChkInfo.damage += damage;
@@ -3649,6 +3659,10 @@ u8 CollisionCheck_GetSwordDamage(s32 dmgFlags, PlayState* play) {
         damage = 4;
     } else if (dmgFlags & 0x04000000) {
         damage = 8;
+    }
+
+    if (CollisionCheck_IsReforgedSword(dmgFlags)) {
+        damage *= 2;
     }
 
     if (CVarGetInteger(CVAR_ENHANCEMENT("IvanCoopModeEnabled"), 0)) {

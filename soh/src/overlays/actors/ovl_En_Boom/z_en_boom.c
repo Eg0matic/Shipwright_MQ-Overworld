@@ -4,6 +4,7 @@
  * Description: Thrown Boomerang. Actor spawns when thrown and is killed when caught.
  */
 
+#include "soh/Enhancements/VeteranOverworld.h"
 #include "z_en_boom.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 
@@ -58,11 +59,72 @@ void EnBoom_SetupAction(EnBoom* this, EnBoomActionFunc actionFunc) {
     this->actionFunc = actionFunc;
 }
 
+// Magic Boomerang: enemies struck on this throw. Only one boomerang is ever in flight.
+#define MAGIC_BOOMERANG_HITS 3
+#define MAGIC_BOOMERANG_RANGE 400.0f
+static Actor* sStruck[MAGIC_BOOMERANG_HITS];
+static s32 sStruckCount;
+
+static s32 EnBoom_WasStruck(Actor* actor) {
+    s32 i;
+
+    for (i = 0; i < sStruckCount; i++) {
+        if (sStruck[i] == actor) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// After hitting an enemy, turns towards the nearest one not yet struck. Returns false to fly home.
+static s32 EnBoom_SeekNext(EnBoom* this, PlayState* play, Actor* struck) {
+    Actor* actor;
+    Actor* next = NULL;
+    f32 nearest = MAGIC_BOOMERANG_RANGE;
+    Vec3f hitPoint;
+    CollisionPoly* poly;
+    s32 bgId;
+
+    if (!VeteranOverworld_HasMagicBoomerang() || struck->category != ACTORCAT_ENEMY ||
+        sStruckCount >= MAGIC_BOOMERANG_HITS) {
+        return false;
+    }
+    sStruck[sStruckCount++] = struck;
+    if (sStruckCount >= MAGIC_BOOMERANG_HITS) {
+        return false;
+    }
+
+    for (actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor != NULL; actor = actor->next) {
+        f32 dist;
+
+        if (actor->update == NULL || EnBoom_WasStruck(actor)) {
+            continue;
+        }
+        dist = Math_Vec3f_DistXYZ(&this->actor.world.pos, &actor->focus.pos);
+        // Skip enemies behind walls
+        if (dist < nearest && !BgCheck_EntityLineTest1(&play->colCtx, &this->actor.world.pos, &actor->focus.pos,
+                                                       &hitPoint, &poly, true, true, true, true, &bgId)) {
+            nearest = dist;
+            next = actor;
+        }
+    }
+    if (next == NULL) {
+        return false;
+    }
+
+    this->moveTo = next;
+    this->actor.world.rot.y = Actor_WorldYawTowardPoint(&this->actor, &next->focus.pos);
+    this->actor.world.rot.x = Actor_WorldPitchTowardPoint(&this->actor, &next->focus.pos);
+    this->returnTimer = 30;
+    return true;
+}
+
 void EnBoom_Init(Actor* thisx, PlayState* play) {
     EnBoom* this = (EnBoom*)thisx;
     EffectBlureInit1 blure;
 
     this->actor.room = -1;
+    sStruckCount = 0;
 
     Actor_ProcessInitChain(&this->actor, sInitChain);
 
@@ -195,7 +257,12 @@ void EnBoom_Fly(EnBoom* this, PlayState* play) {
     } else {
         collided = (this->collider.base.atFlags & AT_HIT);
         collided = (!!(collided));
-        if (collided) {
+        // The collider may still overlap an enemy that has just been struck
+        if (collided && EnBoom_WasStruck(this->collider.base.at)) {
+            collided = false;
+        } else if (collided && EnBoom_SeekNext(this, play, this->collider.base.at)) {
+            collided = false;
+        } else if (collided) {
             // Copy the position from the prevous frame to the boomerang to start the bounce back.
             Math_Vec3f_Copy(&this->actor.world.pos, &this->actor.prevPos);
         } else {
@@ -269,10 +336,17 @@ void EnBoom_Draw(Actor* thisx, PlayState* play) {
     }
 
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    if (VeteranOverworld_HasMagicBoomerang()) {
+        gSPGrayscale(POLY_OPA_DISP++, true);
+        gDPSetGrayscaleColor(POLY_OPA_DISP++, 90, 170, 255, 255);
+    }
     Matrix_RotateY((this->activeTimer * 12000) * (M_PI / 0x8000), MTXMODE_APPLY);
 
     gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
     gSPDisplayList(POLY_OPA_DISP++, gBoomerangRefDL);
+    if (VeteranOverworld_HasMagicBoomerang()) {
+        gSPGrayscale(POLY_OPA_DISP++, false);
+    }
 
     CLOSE_DISPS(play->state.gfxCtx);
 }

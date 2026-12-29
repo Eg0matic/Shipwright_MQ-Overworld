@@ -2,6 +2,7 @@
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/VeteranOverworld.h"
+#include "soh/Notification/Notification.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/OTRGlobals.h"
 #include "soh/SaveManager.h"
@@ -52,6 +53,21 @@ static uint8_t sPendingMessage = CHARM_NONE;
 // The one of our own masks on Link's face, as its CHARM_ bit
 static uint8_t sWornMask = CHARM_NONE;
 
+// The reforged sword quest, in order
+enum SwordStage : uint8_t {
+    SWORD_NONE = 0,
+    SWORD_KEY,        // won from the frogs' choir
+    SWORD_STAR_METAL, // from the locked chest in Gerudo Fortress
+    SWORD_FORGING,    // left with Medigoron, along with Blue Fire
+    SWORD_REFORGED,
+};
+
+static uint8_t sSwordStage = SWORD_NONE;
+static uint8_t sMagicBoomerang = 0;
+// Cleared by the next scene load, so Medigoron needs Link to go away and come back
+static bool sJustForged = false;
+static std::string sQuestMessage;
+
 extern "C" s32 VeteranOverworld_IsActive(void) {
     return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
 }
@@ -88,6 +104,88 @@ extern "C" s32 VeteranOverworld_WearingHeroMask(void) {
 
 extern "C" s32 VeteranOverworld_WearingStoneMask(void) {
     return HasCharm(CHARM_STONE_MASK) && sWornMask == CHARM_STONE_MASK;
+}
+
+extern "C" s32 VeteranOverworld_HasMagicBoomerang(void) {
+    return VeteranOverworld_IsActive() && sMagicBoomerang;
+}
+
+extern "C" s32 VeteranOverworld_HasReforgedSword(void) {
+    return VeteranOverworld_IsActive() && sSwordStage == SWORD_REFORGED;
+}
+
+// Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
+// L + D-Pad Left moves the sword quest on one step
+static void UpdateTestShortcuts() {
+    static const char* stageNames[] = { "not started", "Gerudo key", "Star Metal", "at Medigoron", "reforged" };
+    Input* input = &gPlayState->state.input[0];
+
+    if (!CHECK_BTN_ALL(input->cur.button, BTN_L)) {
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT)) {
+        sMagicBoomerang = !sMagicBoomerang;
+    } else if (CHECK_BTN_ALL(input->press.button, BTN_DLEFT)) {
+        sSwordStage = (sSwordStage + 1) % (SWORD_REFORGED + 1);
+        sJustForged = false;
+    } else {
+        return;
+    }
+    Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
+    Notification::Emit({
+        .message =
+            std::string("Sword: ") + stageNames[sSwordStage] + ". Magic Boomerang: " + (sMagicBoomerang ? "yes" : "no"),
+    });
+}
+
+static bool UseBlueFire() {
+    for (s32 slot = SLOT_BOTTLE_1; slot <= SLOT_BOTTLE_4; slot++) {
+        if (gSaveContext.inventory.items[slot] != ITEM_BLUE_FIRE) {
+            continue;
+        }
+        gSaveContext.inventory.items[slot] = ITEM_BOTTLE;
+        for (s32 button = 1; button < ARRAY_COUNT(gSaveContext.equips.buttonItems); button++) {
+            if (gSaveContext.equips.cButtonSlots[button - 1] == slot) {
+                gSaveContext.equips.buttonItems[button] = ITEM_BOTTLE;
+                Interface_LoadItemIcon1(gPlayState, button);
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+// Child Link talking to Medigoron moves the sword quest on
+static void BuildMedigoronMessage(u16* textId, bool* loadFromMessageTable) {
+    if (gPlayState == nullptr || gPlayState->sceneNum != SCENE_GORON_CITY || LINK_IS_ADULT || *textId < 0x3049 ||
+        *textId > 0x304F) {
+        return;
+    }
+
+    std::string text;
+    if (sSwordStage == SWORD_STAR_METAL) {
+        if (UseBlueFire()) {
+            sSwordStage = SWORD_FORGING;
+            sJustForged = true;
+            text = "%rBlue Fire%w AND star metal? Now THAT I can work with!^Leave your sword to me. "
+                   "Go for a walk and come back.";
+        } else {
+            text = "That's star metal! It'd crack if I cooled it in water...^Bring me %rBlue Fire%w in a bottle.";
+        }
+    } else if (sSwordStage == SWORD_FORGING) {
+        if (sJustForged) {
+            text = "Still hammering! Go for a walk.";
+        } else {
+            sSwordStage = SWORD_REFORGED;
+            text = "Done! Your %gKokiri Sword%w is reforged.^It cuts twice as deep now.";
+        }
+    } else {
+        return;
+    }
+    CustomMessage msg(text, text, text);
+    msg.Format();
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
 }
 
 // L + D-Pad Up cycles none, Hero's Mask, Stone Mask (those found); never alongside a vanilla mask
@@ -128,6 +226,14 @@ static void GrantCharm(Charm charm) {
 }
 
 static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
+    if (!sQuestMessage.empty() && *textId == ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
+        CustomMessage msg(sQuestMessage, sQuestMessage, sQuestMessage);
+        msg.Format();
+        msg.LoadIntoFont();
+        *loadFromMessageTable = false;
+        sQuestMessage.clear();
+        return;
+    }
     if (sPendingMessage == CHARM_NONE || *textId != ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
         return;
     }
@@ -163,16 +269,24 @@ static void InitCharms(bool isDebug) {
     sCharms = CHARM_NONE;
     sPendingMessage = CHARM_NONE;
     sWornMask = CHARM_NONE;
+    sSwordStage = SWORD_NONE;
+    sMagicBoomerang = 0;
+    sJustForged = false;
+    sQuestMessage.clear();
 }
 
 static void LoadCharms() {
     SaveManager::Instance->LoadData("charms", sCharms, (uint8_t)CHARM_NONE);
     SaveManager::Instance->LoadData("wornMask", sWornMask, (uint8_t)CHARM_NONE);
+    SaveManager::Instance->LoadData("swordStage", sSwordStage, (uint8_t)SWORD_NONE);
+    SaveManager::Instance->LoadData("magicBoomerang", sMagicBoomerang, (uint8_t)0);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
     SaveManager::Instance->SaveData("charms", sCharms);
     SaveManager::Instance->SaveData("wornMask", sWornMask);
+    SaveManager::Instance->SaveData("swordStage", sSwordStage);
+    SaveManager::Instance->SaveData("magicBoomerang", sMagicBoomerang);
 }
 
 static void RegisterVeteranSaveData() {
@@ -200,6 +314,9 @@ static void RegisterVeteranOverworld() {
 
     COND_HOOK(OnOpenText, enabled, BuildCharmMessage);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateOwnMasks);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateTestShortcuts);
+    COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
+    COND_HOOK(OnSceneInit, enabled, [](int16_t sceneNum) { sJustForged = false; });
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
@@ -265,7 +382,13 @@ static void RegisterVeteranOverworld() {
     COND_VB_SHOULD(VB_SET_FROGS_OCARINA_REWARD, enabled, {
         EnFr* frog = va_arg(args, EnFr*);
         if (frog->songIndex == FROG_CHOIR_SONG && frog->reward == GI_HEART_PIECE) {
-            frog->reward = GI_RUPEE_PURPLE;
+            if (sSwordStage == SWORD_NONE) {
+                sSwordStage = SWORD_KEY;
+                sQuestMessage = "The frogs cough up a %rrusty key%w bearing the mark of the Gerudo!";
+                frog->reward = GI_RUPEE_GREEN;
+            } else {
+                frog->reward = GI_RUPEE_PURPLE;
+            }
         }
     });
 

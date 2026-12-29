@@ -3289,7 +3289,8 @@ s32 func_80835B60(Player* this, PlayState* play) {
         return true;
     }
 
-    if (sUseHeldItem && CVarGetInteger(CVAR_ENHANCEMENT("FastBoomerang"), 0)) {
+    if (sUseHeldItem &&
+        (CVarGetInteger(CVAR_ENHANCEMENT("FastBoomerang"), 0) || VeteranOverworld_HasMagicBoomerang())) {
         this->boomerangQuickRecall = true;
     }
 

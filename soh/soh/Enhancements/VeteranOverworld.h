@@ -20,6 +20,10 @@ s32 VeteranOverworld_WearingStoneMask(void);
 // The player's own setting, raised once the charm is found.
 s32 VeteranOverworld_ClimbSpeed(void);
 s32 VeteranOverworld_BlockPushSpeed(void);
+// The Magic Boomerang has been found: instant recall and up to three enemies per throw.
+s32 VeteranOverworld_HasMagicBoomerang(void);
+// Medigoron has reforged the Kokiri Sword, which now does double damage.
+s32 VeteranOverworld_HasReforgedSword(void);
 #ifdef __cplusplus
 }
 #endif

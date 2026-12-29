@@ -76,8 +76,8 @@ static s32 EnBoom_WasStruck(Actor* actor) {
     return false;
 }
 
-// After hitting an enemy, turns towards the nearest one not yet struck. Returns false to fly home.
-static s32 EnBoom_SeekNext(EnBoom* this, PlayState* play, Actor* struck) {
+// Turns towards the nearest visible enemy not yet struck, no more than maxTurn away from the current heading
+static s32 EnBoom_SeekEnemy(EnBoom* this, PlayState* play, s32 maxTurn) {
     Actor* actor;
     Actor* next = NULL;
     f32 nearest = MAGIC_BOOMERANG_RANGE;
@@ -85,25 +85,19 @@ static s32 EnBoom_SeekNext(EnBoom* this, PlayState* play, Actor* struck) {
     CollisionPoly* poly;
     s32 bgId;
 
-    if (!VeteranOverworld_HasMagicBoomerang() || struck->category != ACTORCAT_ENEMY ||
-        sStruckCount >= MAGIC_BOOMERANG_HITS) {
-        return false;
-    }
-    sStruck[sStruckCount++] = struck;
-    if (sStruckCount >= MAGIC_BOOMERANG_HITS) {
-        return false;
-    }
-
     for (actor = play->actorCtx.actorLists[ACTORCAT_ENEMY].head; actor != NULL; actor = actor->next) {
         f32 dist;
+        s16 turn;
 
         if (actor->update == NULL || EnBoom_WasStruck(actor)) {
             continue;
         }
         dist = Math_Vec3f_DistXYZ(&this->actor.world.pos, &actor->focus.pos);
+        turn = Actor_WorldYawTowardPoint(&this->actor, &actor->focus.pos) - this->actor.world.rot.y;
         // Skip enemies behind walls
-        if (dist < nearest && !BgCheck_EntityLineTest1(&play->colCtx, &this->actor.world.pos, &actor->focus.pos,
-                                                       &hitPoint, &poly, true, true, true, true, &bgId)) {
+        if (dist < nearest && ABS(turn) <= maxTurn &&
+            !BgCheck_EntityLineTest1(&play->colCtx, &this->actor.world.pos, &actor->focus.pos, &hitPoint, &poly, true,
+                                     true, true, true, &bgId)) {
             nearest = dist;
             next = actor;
         }
@@ -117,6 +111,16 @@ static s32 EnBoom_SeekNext(EnBoom* this, PlayState* play, Actor* struck) {
     this->actor.world.rot.x = Actor_WorldPitchTowardPoint(&this->actor, &next->focus.pos);
     this->returnTimer = 30;
     return true;
+}
+
+// After hitting an enemy, goes on to another. Returns false to fly home.
+static s32 EnBoom_SeekNext(EnBoom* this, PlayState* play, Actor* struck) {
+    if (!VeteranOverworld_HasMagicBoomerang() || struck->category != ACTORCAT_ENEMY ||
+        sStruckCount >= MAGIC_BOOMERANG_HITS) {
+        return false;
+    }
+    sStruck[sStruckCount++] = struck;
+    return sStruckCount < MAGIC_BOOMERANG_HITS && EnBoom_SeekEnemy(this, play, 0x8000);
 }
 
 void EnBoom_Init(Actor* thisx, PlayState* play) {
@@ -185,6 +189,13 @@ void EnBoom_Fly(EnBoom* this, PlayState* play) {
     s32 pad2;
 
     player = GET_PLAYER(play);
+
+    // A Magic Boomerang thrown without a target picks one out ahead of Link
+    if (this->moveTo == NULL && this->grabbed == NULL && this->returnTimer != 0 && sStruckCount == 0 &&
+        VeteranOverworld_HasMagicBoomerang()) {
+        EnBoom_SeekEnemy(this, play, 0x3000);
+    }
+
     target = this->moveTo;
 
     // If the boomerang is moving toward a targeted actor, handle setting the proper x and y angle to fly toward it.

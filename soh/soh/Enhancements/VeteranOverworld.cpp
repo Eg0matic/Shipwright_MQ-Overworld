@@ -1,6 +1,8 @@
 #include <libultraship/bridge/consolevariablebridge.h>
+#include <libultraship/bridge/resourcebridge.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/VeteranItemName.h"
 #include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Notification/Notification.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -182,6 +184,36 @@ static void UpdateStarChest() {
         Notification::Emit({ .message = sCasingBroken ? "Locked. The lock bears a Gerudo mark."
                                                       : "Stone has grown around this chest." });
     }
+}
+
+// Raise with every build handed out, so an old copy of the game is easy to spot
+#define VETERAN_BUILD "1"
+
+// A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
+static void UpdateBoomerangIcon(bool magic) {
+    static uint32_t blueIcon[32 * 32];
+    static void* plainIcon = nullptr;
+    static bool made = false;
+
+    if (plainIcon == nullptr) {
+        plainIcon = gItemIcons[ITEM_BOOMERANG];
+    }
+    if (magic && !made) {
+        const uint8_t* source = static_cast<const uint8_t*>(ResourceGetDataByName(static_cast<const char*>(plainIcon)));
+        if (source == nullptr) {
+            return;
+        }
+        uint8_t* out = reinterpret_cast<uint8_t*>(blueIcon);
+        for (size_t i = 0; i < sizeof(blueIcon); i += 4) {
+            s32 light = (source[i] * 3 + source[i + 1] * 6 + source[i + 2]) / 10;
+            out[i] = light * 2 / 5;
+            out[i + 1] = light * 4 / 5;
+            out[i + 2] = MIN(255, light * 3 / 2 + 30);
+            out[i + 3] = source[i + 3];
+        }
+        made = true;
+    }
+    gItemIcons[ITEM_BOOMERANG] = magic ? static_cast<void*>(blueIcon) : plainIcon;
 }
 
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
@@ -414,6 +446,20 @@ static void RegisterVeteranOverworld() {
     });
 
     COND_HOOK(OnPlayerUpdate, enabled, UpdateStarChest);
+    COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBoomerangIcon(sMagicBoomerang != 0); });
+    if (!enabled) {
+        UpdateBoomerangIcon(false);
+    }
+    COND_HOOK(OnLoadGame, enabled,
+              [](int32_t fileNum) { Notification::Emit({ .message = "Veteran Overworld build " VETERAN_BUILD }); });
+
+    COND_VB_SHOULD(VB_DRAW_CUSTOM_ITEM_NAME, enabled, {
+        u32 namedItem = va_arg(args, u32);
+        if (namedItem == ITEM_BOOMERANG && sMagicBoomerang && gSaveContext.language == LANGUAGE_ENG) {
+            *should = true;
+            memcpy(gPlayState->pauseCtx.nameSegment, sMagicBoomerangName, sizeof(sMagicBoomerangName));
+        }
+    });
 
     // Open or shut according to the quest, not a treasure flag
     COND_VB_SHOULD(VB_CHEST_CONSIDER_CHEST_OPEN, enabled, {

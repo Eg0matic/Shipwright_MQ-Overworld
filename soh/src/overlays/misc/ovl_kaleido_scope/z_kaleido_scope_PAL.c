@@ -2184,6 +2184,8 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
             }
 
+            // Our own item names are copied into this buffer as pixels, so it must not be cached
+            gSPInvalidateTexCache(POLY_OPA_DISP++, pauseCtx->nameSegment);
             POLY_OPA_DISP = KaleidoScope_QuadTextureIA4(POLY_OPA_DISP, pauseCtx->nameSegment, 128, 16, 0);
         }
 

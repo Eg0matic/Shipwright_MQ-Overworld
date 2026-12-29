@@ -2,6 +2,8 @@
 
 #include <libultraship/libultra.h>
 
+struct Actor;
+
 #define CVAR_VETERAN_NAME CVAR_ENHANCEMENT("VeteranOverworld")
 
 #ifdef __cplusplus
@@ -24,6 +26,8 @@ s32 VeteranOverworld_BlockPushSpeed(void);
 s32 VeteranOverworld_HasMagicBoomerang(void);
 // Medigoron has reforged the Kokiri Sword, which now does double damage.
 s32 VeteranOverworld_HasReforgedSword(void);
+// The chest is our locked one, and Link cannot open it yet.
+s32 VeteranOverworld_ChestIsLocked(struct Actor* chest);
 #ifdef __cplusplus
 }
 #endif

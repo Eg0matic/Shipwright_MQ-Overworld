@@ -19,6 +19,7 @@ extern PlayState* gPlayState;
 #include "src/overlays/actors/ovl_En_Ex_Item/z_en_ex_item.h"
 #include "src/overlays/actors/ovl_En_Fr/z_en_fr.h"
 #include "src/overlays/actors/ovl_En_Sth/z_en_sth.h"
+#include "src/overlays/actors/ovl_Obj_Hamishi/z_obj_hamishi.h"
 GetItemEntry ItemTable_RetrieveEntry(s16 modIndex, s16 getItemID);
 }
 
@@ -67,6 +68,19 @@ static uint8_t sMagicBoomerang = 0;
 // Cleared by the next scene load, so Medigoron needs Link to go away and come back
 static bool sJustForged = false;
 static std::string sQuestMessage;
+static uint8_t sCasingBroken = 0;
+
+// The locked chest on the prison roof of Gerudo Fortress, its stone casing, and the flags they use.
+// 0x3A is a temporary switch flag, so breaking the casing is remembered in our own save data.
+static constexpr s16 STAR_CHEST_PARAMS = (ENBOX_TYPE_SMALL << 12) | (GI_RUPEE_GREEN << 5) | 0x0A;
+static constexpr s16 STAR_CASING_FLAG = 0x3A;
+static const Vec3f STAR_CHEST_POS = { 320.0f, 1113.0f, -2990.0f };
+static bool sSpawningCasing = false;
+
+static bool IsStarChest(const Actor* actor) {
+    return gPlayState->sceneNum == SCENE_GERUDOS_FORTRESS && actor->id == ACTOR_EN_BOX &&
+           actor->params == STAR_CHEST_PARAMS;
+}
 
 extern "C" s32 VeteranOverworld_IsActive(void) {
     return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
@@ -114,6 +128,62 @@ extern "C" s32 VeteranOverworld_HasReforgedSword(void) {
     return VeteranOverworld_IsActive() && sSwordStage == SWORD_REFORGED;
 }
 
+extern "C" s32 VeteranOverworld_ChestIsLocked(Actor* chest) {
+    return VeteranOverworld_IsActive() && IsStarChest(chest) && (sSwordStage != SWORD_KEY || !sCasingBroken);
+}
+
+static Actor* FindActor(u8 category, s16 id, s16 params) {
+    for (Actor* actor = gPlayState->actorCtx.actorLists[category].head; actor != NULL; actor = actor->next) {
+        if (actor->id == id && (params < 0 || actor->params == params)) {
+            return actor;
+        }
+    }
+    return NULL;
+}
+
+// Keeps the chest and casing in place while adult Link is in the fortress
+static void UpdateStarChest() {
+    if (gPlayState->sceneNum != SCENE_GERUDOS_FORTRESS || !LINK_IS_ADULT || gPlayState->roomCtx.curRoom.num != 0 ||
+        gPlayState->roomCtx.status != 0 || gPlayState->csCtx.state != CS_STATE_IDLE) {
+        return;
+    }
+
+    if (Flags_GetSwitch(gPlayState, STAR_CASING_FLAG)) {
+        sCasingBroken = 1;
+    }
+
+    Actor* chest = FindActor(ACTORCAT_CHEST, ACTOR_EN_BOX, STAR_CHEST_PARAMS);
+    if (chest == NULL) {
+        Actor_Spawn(&gPlayState->actorCtx, gPlayState, ACTOR_EN_BOX, STAR_CHEST_POS.x, STAR_CHEST_POS.y,
+                    STAR_CHEST_POS.z, 0, (s16)0x8000, 0, STAR_CHEST_PARAMS);
+        return;
+    }
+
+    if (!sCasingBroken && FindActor(ACTORCAT_PROP, ACTOR_OBJ_HAMISHI, STAR_CASING_FLAG) == NULL) {
+        sSpawningCasing = true;
+        Actor* casing = Actor_Spawn(&gPlayState->actorCtx, gPlayState, ACTOR_OBJ_HAMISHI, STAR_CHEST_POS.x,
+                                    STAR_CHEST_POS.y, STAR_CHEST_POS.z - 14.0f, 0, 0x2000, 0, STAR_CASING_FLAG);
+        sSpawningCasing = false;
+        if (casing != NULL) {
+            // Smaller and sunk into the floor, so the front of the chest shows
+            Actor_SetScale(casing, 0.3f);
+            casing->shape.yOffset = 45.0f;
+            ((ObjHamishi*)casing)->collider.dim.radius = 40;
+        }
+    }
+
+    // Say why it will not open
+    Player* player = GET_PLAYER(gPlayState);
+    Input* input = &gPlayState->state.input[0];
+    if (sSwordStage < SWORD_STAR_METAL && CHECK_BTN_ALL(input->press.button, BTN_A) &&
+        Math_Vec3f_DistXYZ(&player->actor.world.pos, &chest->world.pos) < 70.0f &&
+        VeteranOverworld_ChestIsLocked(chest)) {
+        Audio_PlayActorSound2(&player->actor, NA_SE_SY_ERROR);
+        Notification::Emit({ .message = sCasingBroken ? "Locked. The lock bears a Gerudo mark."
+                                                      : "Stone has grown around this chest." });
+    }
+}
+
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
 // L + D-Pad Left moves the sword quest on one step
 static void UpdateTestShortcuts() {
@@ -128,6 +198,10 @@ static void UpdateTestShortcuts() {
     } else if (CHECK_BTN_ALL(input->press.button, BTN_DLEFT)) {
         sSwordStage = (sSwordStage + 1) % (SWORD_REFORGED + 1);
         sJustForged = false;
+        if (sSwordStage == SWORD_NONE) {
+            sCasingBroken = 0;
+            Flags_UnsetSwitch(gPlayState, STAR_CASING_FLAG);
+        }
     } else {
         return;
     }
@@ -273,6 +347,7 @@ static void InitCharms(bool isDebug) {
     sMagicBoomerang = 0;
     sJustForged = false;
     sQuestMessage.clear();
+    sCasingBroken = 0;
 }
 
 static void LoadCharms() {
@@ -280,6 +355,7 @@ static void LoadCharms() {
     SaveManager::Instance->LoadData("wornMask", sWornMask, (uint8_t)CHARM_NONE);
     SaveManager::Instance->LoadData("swordStage", sSwordStage, (uint8_t)SWORD_NONE);
     SaveManager::Instance->LoadData("magicBoomerang", sMagicBoomerang, (uint8_t)0);
+    SaveManager::Instance->LoadData("casingBroken", sCasingBroken, (uint8_t)0);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
@@ -287,6 +363,7 @@ static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullS
     SaveManager::Instance->SaveData("wornMask", sWornMask);
     SaveManager::Instance->SaveData("swordStage", sSwordStage);
     SaveManager::Instance->SaveData("magicBoomerang", sMagicBoomerang);
+    SaveManager::Instance->SaveData("casingBroken", sCasingBroken);
 }
 
 static void RegisterVeteranSaveData() {
@@ -320,6 +397,11 @@ static void RegisterVeteranOverworld() {
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
+        if (IsStarChest(&chest->dyna.actor)) {
+            sSwordStage = SWORD_STAR_METAL;
+            sQuestMessage = "You found a lump of %rstar metal%w!^A Goron smith might know what to do with it.";
+            *should = false;
+        }
         if (IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_LEFT_CHEST_PARAMS)) {
             GrantCharm(CHARM_GORON);
         }
@@ -328,6 +410,23 @@ static void RegisterVeteranOverworld() {
         }
         if (IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {
             GrantCharm(CHARM_STONE_MASK);
+        }
+    });
+
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateStarChest);
+
+    // Open or shut according to the quest, not a treasure flag
+    COND_VB_SHOULD(VB_CHEST_CONSIDER_CHEST_OPEN, enabled, {
+        EnBox* chest = va_arg(args, EnBox*);
+        if (IsStarChest(&chest->dyna.actor)) {
+            *should = sSwordStage >= SWORD_STAR_METAL;
+        }
+    });
+
+    // The fortress does not load the boulder's object itself
+    COND_VB_SHOULD(VB_SPAWN_ACTOR_WITHOUT_OBJECT, enabled, {
+        if (sSpawningCasing) {
+            *should = true;
         }
     });
 

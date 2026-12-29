@@ -1,3 +1,4 @@
+#include "soh/Enhancements/VeteranOverworld.h"
 #include "z_en_box.h"
 #include "objects/object_box/object_box.h"
 #include "soh_assets.h"
@@ -448,7 +449,8 @@ void EnBox_WaitOpen(EnBox* this, PlayState* play) {
         player = GET_PLAYER(play);
         Actor_WorldToActorCoords(&this->dyna.actor, &sp4C, &player->actor.world.pos);
         if (sp4C.z > -50.0f && sp4C.z < 0.0f && fabsf(sp4C.y) < 10.0f && fabsf(sp4C.x) < 20.0f &&
-            Player_IsFacingActor(&this->dyna.actor, 0x3000, play)) {
+            Player_IsFacingActor(&this->dyna.actor, 0x3000, play) &&
+            !VeteranOverworld_ChestIsLocked(&this->dyna.actor)) {
             Actor_OfferGetItemNearby(&this->dyna.actor, play, -(this->dyna.actor.params >> 5 & 0x7F));
         }
         if (GameInteractor_Should(VB_CHEST_CONSIDER_CHEST_OPEN, Flags_GetTreasure(play, this->dyna.actor.params & 0x1F),

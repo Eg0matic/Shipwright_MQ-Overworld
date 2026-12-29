@@ -30,12 +30,12 @@ static constexpr s16 DMC_UPPER_GROTTO_CHEST_PARAMS = 0x5CFA;
 
 static constexpr s16 GC_MAZE_LEFT_CHEST_PARAMS = 0x5AC0;
 static constexpr s16 GC_MAZE_CENTER_CHEST_PARAMS = 0x5AA2;
+static constexpr s16 DMT_WALL_CHEST_PARAMS = 0x5AA1;
 static constexpr s16 CHEST_ITEM_BITS = 0x7F << 5;
 
 // SetChestItem rewrites the item bits, so chests are matched on type and treasure flag only
-static bool IsGoronMazeChest(const Actor* actor, s16 vanillaParams) {
-    return gPlayState->sceneNum == SCENE_GORON_CITY &&
-           (actor->params & ~CHEST_ITEM_BITS) == (vanillaParams & ~CHEST_ITEM_BITS);
+static bool IsChest(const Actor* actor, s16 sceneNum, s16 vanillaParams) {
+    return gPlayState->sceneNum == sceneNum && (actor->params & ~CHEST_ITEM_BITS) == (vanillaParams & ~CHEST_ITEM_BITS);
 }
 
 enum Charm : uint8_t {
@@ -44,11 +44,13 @@ enum Charm : uint8_t {
     CHARM_FOX = 1 << 1,
     CHARM_GORON = 1 << 2,
     CHARM_HERO_MASK = 1 << 3,
+    CHARM_STONE_MASK = 1 << 4,
 };
 
 static uint8_t sCharms = CHARM_NONE;
 static uint8_t sPendingMessage = CHARM_NONE;
-static uint8_t sHeroMaskWorn = 0;
+// The one of our own masks on Link's face, as its CHARM_ bit
+static uint8_t sWornMask = CHARM_NONE;
 
 extern "C" s32 VeteranOverworld_IsActive(void) {
     return CVAR_VETERAN_VALUE && !IS_RANDO && !IS_BOSS_RUSH;
@@ -81,26 +83,39 @@ extern "C" s32 VeteranOverworld_BlockPushSpeed(void) {
 }
 
 extern "C" s32 VeteranOverworld_WearingHeroMask(void) {
-    return HasCharm(CHARM_HERO_MASK) && sHeroMaskWorn;
+    return HasCharm(CHARM_HERO_MASK) && sWornMask == CHARM_HERO_MASK;
 }
 
-// L + D-Pad Up puts the Hero's Mask on or off; it never shares Link's face with a vanilla mask
-static void UpdateHeroMask() {
-    if (!(sCharms & CHARM_HERO_MASK)) {
-        return;
-    }
+extern "C" s32 VeteranOverworld_WearingStoneMask(void) {
+    return HasCharm(CHARM_STONE_MASK) && sWornMask == CHARM_STONE_MASK;
+}
+
+// L + D-Pad Up cycles none, Hero's Mask, Stone Mask (those found); never alongside a vanilla mask
+static void UpdateOwnMasks() {
     Player* player = GET_PLAYER(gPlayState);
     Input* input = &gPlayState->state.input[0];
 
+    if (!(sCharms & (CHARM_HERO_MASK | CHARM_STONE_MASK))) {
+        return;
+    }
     if (CHECK_BTN_ALL(input->cur.button, BTN_L) && CHECK_BTN_ALL(input->press.button, BTN_DUP)) {
-        sHeroMaskWorn = !sHeroMaskWorn;
-        if (sHeroMaskWorn) {
+        uint8_t next =
+            sWornMask == CHARM_NONE ? CHARM_HERO_MASK : (sWornMask == CHARM_HERO_MASK ? CHARM_STONE_MASK : CHARM_NONE);
+        // Skip a mask that hasn't been found
+        if (next == CHARM_HERO_MASK && !(sCharms & CHARM_HERO_MASK)) {
+            next = CHARM_STONE_MASK;
+        }
+        if (next == CHARM_STONE_MASK && !(sCharms & CHARM_STONE_MASK)) {
+            next = CHARM_NONE;
+        }
+        sWornMask = next;
+        if (sWornMask != CHARM_NONE) {
             player->currentMask = PLAYER_MASK_NONE;
             gSaveContext.ship.maskMemory = PLAYER_MASK_NONE;
         }
         Audio_PlayActorSound2(&player->actor, NA_SE_PL_CHANGE_ARMS);
     } else if (player->currentMask != PLAYER_MASK_NONE) {
-        sHeroMaskWorn = 0;
+        sWornMask = CHARM_NONE;
     }
 }
 
@@ -117,11 +132,26 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
         return;
     }
 
-    std::string text = sPendingMessage == CHARM_RABBIT  ? "You found the %gRabbit Charm%w!^You now run faster."
-                       : sPendingMessage == CHARM_FOX   ? "You found the %gFox Charm%w!^You now climb and crawl faster."
-                       : sPendingMessage == CHARM_GORON ? "You found the %gGoron Charm%w!^You now push and lift faster."
-                                                        : "You found the %gHero's Mask%w!^Hold L and press D-Pad Up to "
-                                                          "wear it.^Targeted enemies show their health.";
+    std::string text;
+    switch (sPendingMessage) {
+        case CHARM_RABBIT:
+            text = "You found the %gRabbit Charm%w!^You now run faster.";
+            break;
+        case CHARM_FOX:
+            text = "You found the %gFox Charm%w!^You now climb and crawl faster.";
+            break;
+        case CHARM_GORON:
+            text = "You found the %gGoron Charm%w!^You now push and lift faster.";
+            break;
+        case CHARM_HERO_MASK:
+            text = "You found the %gHero's Mask%w!^Hold L and press D-Pad Up to wear it.^"
+                   "Targeted enemies show their health.";
+            break;
+        default:
+            text = "You found the %gStone Mask%w!^Hold L and press D-Pad Up to change masks.^"
+                   "Roaming monsters will leave you be.";
+            break;
+    }
     CustomMessage msg(text, text, text);
     msg.Format();
     msg.LoadIntoFont();
@@ -132,17 +162,17 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
 static void InitCharms(bool isDebug) {
     sCharms = CHARM_NONE;
     sPendingMessage = CHARM_NONE;
-    sHeroMaskWorn = 0;
+    sWornMask = CHARM_NONE;
 }
 
 static void LoadCharms() {
     SaveManager::Instance->LoadData("charms", sCharms, (uint8_t)CHARM_NONE);
-    SaveManager::Instance->LoadData("heroMaskWorn", sHeroMaskWorn, (uint8_t)0);
+    SaveManager::Instance->LoadData("wornMask", sWornMask, (uint8_t)CHARM_NONE);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
     SaveManager::Instance->SaveData("charms", sCharms);
-    SaveManager::Instance->SaveData("heroMaskWorn", sHeroMaskWorn);
+    SaveManager::Instance->SaveData("wornMask", sWornMask);
 }
 
 static void RegisterVeteranSaveData() {
@@ -169,22 +199,26 @@ static void RegisterVeteranOverworld() {
     bool enabled = VeteranOverworld_IsActive();
 
     COND_HOOK(OnOpenText, enabled, BuildCharmMessage);
-    COND_HOOK(OnPlayerUpdate, enabled, UpdateHeroMask);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateOwnMasks);
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
-        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_LEFT_CHEST_PARAMS)) {
+        if (IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_LEFT_CHEST_PARAMS)) {
             GrantCharm(CHARM_GORON);
         }
-        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_CENTER_CHEST_PARAMS)) {
+        if (IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_CENTER_CHEST_PARAMS)) {
             GrantCharm(CHARM_HERO_MASK);
+        }
+        if (IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {
+            GrantCharm(CHARM_STONE_MASK);
         }
     });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
-        if (IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_LEFT_CHEST_PARAMS) ||
-            IsGoronMazeChest(&chest->dyna.actor, GC_MAZE_CENTER_CHEST_PARAMS)) {
+        if (IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_LEFT_CHEST_PARAMS) ||
+            IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_CENTER_CHEST_PARAMS) ||
+            IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {
             SetChestItem(chest, GI_RUPEE_GREEN);
             return;
         }

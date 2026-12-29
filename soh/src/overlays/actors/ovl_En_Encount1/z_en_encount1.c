@@ -3,6 +3,7 @@
 #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_LOCK_ON_DISABLED)
 
@@ -109,7 +110,7 @@ void EnEncount1_SpawnLeevers(EnEncount1* this, PlayState* play) {
     spawnPos = this->actor.world.pos;
 
     if ((this->timer == 0) && (play->csCtx.state == CS_STATE_IDLE) && (this->curNumSpawn <= this->maxCurSpawns) &&
-        (this->curNumSpawn < 5)) {
+        (this->curNumSpawn < 5) && !VeteranOverworld_WearingStoneMask()) {
         floorType = SurfaceType_GetFloorType(&play->colCtx, player->actor.floorPoly, player->actor.floorBgId);
         if ((floorType != 4) && (floorType != 7) && (floorType != 12)) {
             this->numLeeverSpawns = 0;
@@ -236,7 +237,7 @@ void EnEncount1_SpawnStalchildOrWolfos(EnEncount1* this, PlayState* play) {
             this->outOfRangeTimer++;
             return;
         }
-    } else if (IS_DAY || (Player_GetMask(play) == PLAYER_MASK_BUNNY)) {
+    } else if (IS_DAY || (Player_GetMask(play) == PLAYER_MASK_BUNNY) || VeteranOverworld_WearingStoneMask()) {
         this->killCount = 0;
         return;
     }

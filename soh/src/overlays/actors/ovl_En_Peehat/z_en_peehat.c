@@ -4,6 +4,7 @@
 #include "overlays/effects/ovl_Effect_Ss_Hahen/z_eff_ss_hahen.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #define FLAGS                                                                                 \
     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
@@ -333,7 +334,7 @@ void EnPeehat_Ground_StateGround(EnPeehat* this, PlayState* play) {
     if (IS_DAY || CVarGetInteger(CVAR_ENHANCEMENT("RandomizedEnemies"), 0)) {
         this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED;
         if (this->riseDelayTimer == 0) {
-            if (this->actor.xzDistToPlayer < this->xzDistToRise) {
+            if (this->actor.xzDistToPlayer < this->xzDistToRise && !VeteranOverworld_WearingStoneMask()) {
                 EnPeehat_Ground_SetStateRise(this);
             }
         } else {
@@ -368,7 +369,7 @@ void EnPeehat_Flying_SetStateGround(EnPeehat* this) {
 
 void EnPeehat_Flying_StateGrounded(EnPeehat* this, PlayState* play) {
     if (IS_DAY) {
-        if (this->actor.xzDistToPlayer < this->xzDistToRise) {
+        if (this->actor.xzDistToPlayer < this->xzDistToRise && !VeteranOverworld_WearingStoneMask()) {
             EnPeehat_Flying_SetStateRise(this);
         }
     } else {
@@ -395,7 +396,7 @@ void EnPeehat_Flying_SetStateFly(EnPeehat* this) {
 void EnPeehat_Flying_StateFly(EnPeehat* this, PlayState* play) {
     Audio_PlayActorSound2(&this->actor, NA_SE_EN_PIHAT_FLY - SFX_FLAG);
     SkelAnime_Update(&this->skelAnime);
-    if (!IS_DAY || this->xzDistToRise < this->actor.xzDistToPlayer) {
+    if (!IS_DAY || VeteranOverworld_WearingStoneMask() || this->xzDistToRise < this->actor.xzDistToPlayer) {
         EnPeehat_Flying_SetStateLanding(this);
     } else if (this->actor.xzDistToPlayer < this->xzDistMax) {
         if (this->unk_2FA < MAX_LARVA && (play->gameplayFrames & 7) == 0) {
@@ -513,7 +514,8 @@ void EnPeehat_Ground_StateSeekPlayer(EnPeehat* this, PlayState* play) {
     } else {
         this->seekPlayerTimer--;
     }
-    if (IS_DAY && (Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax)) {
+    if (IS_DAY && !VeteranOverworld_WearingStoneMask() &&
+        (Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax)) {
         Math_SmoothStepToS(&this->actor.world.rot.y, this->actor.yawTowardsPlayer, 1, 1000, 0);
         if (this->unk_2FA != 0) {
             this->actor.shape.rot.y += 0x1C2;
@@ -689,7 +691,8 @@ void EnPeehat_Ground_StateHover(EnPeehat* this, PlayState* play) {
     }
     this->actor.shape.rot.y += 0x15E;
     // if daytime, and the player is close to the initial spawn position
-    if (IS_DAY && Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax) {
+    if (IS_DAY && !VeteranOverworld_WearingStoneMask() &&
+        Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax) {
         this->actor.world.rot.y = this->actor.yawTowardsPlayer;
         EnPeehat_Ground_SetStateSeekPlayer(this);
         this->unk_2FA = play->gameplayFrames & 1;
@@ -731,7 +734,8 @@ void EnPeehat_Ground_StateReturnHome(EnPeehat* this, PlayState* play) {
         EnPeehat_Ground_SetStateLanding(this);
         this->riseDelayTimer = 60;
     }
-    if (IS_DAY && Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax) {
+    if (IS_DAY && !VeteranOverworld_WearingStoneMask() &&
+        Math_Vec3f_DistXZ(&this->actor.home.pos, &player->actor.world.pos) < this->xzDistMax) {
         this->seekPlayerTimer = 400;
         EnPeehat_Ground_SetStateSeekPlayer(this);
         this->unk_2FA = (play->gameplayFrames & 1);

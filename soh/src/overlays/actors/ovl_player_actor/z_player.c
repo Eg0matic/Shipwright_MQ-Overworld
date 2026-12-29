@@ -12389,13 +12389,20 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
             Matrix_Pop();
     }
 
-    // The Hero's Mask reuses the Skull Mask's shape with its own tint; NPCs don't see it
+    // Our own masks reuse vanilla mask shapes with their own tint; NPCs don't see them
     if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && (this->currentMask == PLAYER_MASK_NONE) &&
-        VeteranOverworld_WearingHeroMask() && !GameInteractor_InvisibleLinkActive()) {
-        gSPGrayscale(POLY_OPA_DISP++, true);
-        gDPSetGrayscaleColor(POLY_OPA_DISP++, 230, 180, 60, 255);
-        gSPDisplayList(POLY_OPA_DISP++, gLinkChildSkullMaskDL);
-        gSPGrayscale(POLY_OPA_DISP++, false);
+        !GameInteractor_InvisibleLinkActive()) {
+        if (VeteranOverworld_WearingHeroMask()) {
+            gSPGrayscale(POLY_OPA_DISP++, true);
+            gDPSetGrayscaleColor(POLY_OPA_DISP++, 230, 180, 60, 255);
+            gSPDisplayList(POLY_OPA_DISP++, gLinkChildSkullMaskDL);
+            gSPGrayscale(POLY_OPA_DISP++, false);
+        } else if (VeteranOverworld_WearingStoneMask()) {
+            gSPGrayscale(POLY_OPA_DISP++, true);
+            gDPSetGrayscaleColor(POLY_OPA_DISP++, 150, 150, 140, 255);
+            gSPDisplayList(POLY_OPA_DISP++, gLinkChildSpookyMaskDL);
+            gSPGrayscale(POLY_OPA_DISP++, false);
+        }
     }
 
     if ((this->currentBoots == PLAYER_BOOTS_HOVER) && !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&

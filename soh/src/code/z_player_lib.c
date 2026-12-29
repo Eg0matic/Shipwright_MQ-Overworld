@@ -5,6 +5,8 @@
 #include "objects/object_link_child/object_link_child.h"
 #include "overlays/actors/ovl_Demo_Effect/z_demo_effect.h"
 #include "soh/Enhancements/VeteranMasks.h"
+#include "soh/Enhancements/VeteranOverworld.h"
+#include "soh/Enhancements/VeteranSword.h"
 
 #include <libultraship/bridge/resourcebridge.h>
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -1374,6 +1376,8 @@ s32 Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** 
     return false;
 }
 
+static s32 sDrawReforgedSword = false;
+
 s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
                                            void* thisx) {
     Player* this = (Player*)thisx;
@@ -1392,6 +1396,14 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
                        !(this->stateFlags1 & PLAYER_STATE1_IN_WATER)) {
                 dLists = &gPlayerLeftHandClosedDLs[gSaveContext.linkAge];
                 sLeftHandType = PLAYER_MODELTYPE_LH_CLOSED;
+            }
+
+            // The reforged sword: draw the bare fist here, and our own sword after it
+            sDrawReforgedSword = VeteranOverworld_HasReforgedSword() && !LINK_IS_ADULT &&
+                                 sLeftHandType == PLAYER_MODELTYPE_LH_SWORD &&
+                                 this->heldItemAction == PLAYER_IA_SWORD_KOKIRI;
+            if (sDrawReforgedSword) {
+                dLists = &gPlayerLeftHandClosedDLs[gSaveContext.linkAge];
             }
 
             *dList = ResourceMgr_LoadGfxByName(dLists[sDListsLodOffset]);
@@ -1799,6 +1811,10 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
         Actor* hookedActor;
 
         Math_Vec3f_Copy(&this->leftHandPos, D_80160000);
+
+        if (sDrawReforgedSword && *dList != NULL) {
+            VeteranSword_Draw(play);
+        }
 
         if (this->itemAction == PLAYER_IA_DEKU_STICK) {
             Vec3f sp124[3];

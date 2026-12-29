@@ -184,7 +184,7 @@ void VeteranProp_Draw(Actor* thisx, PlayState* play) {
     gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
     if (thisx->params == PROP_TIMEBLOCK) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 100, 150, 200, 255);
-        gSPDisplayList(POLY_OPA_DISP++, gSongOfTimeBlockDL);
+        gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gSongOfTimeBlockDL);
     } else {
         gDPPipeSync(POLY_OPA_DISP++);
         gDPSetTextureLUT(POLY_OPA_DISP++, G_TT_NONE);

@@ -2,6 +2,8 @@
 #include <libultraship/bridge/resourcebridge.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/ActorDB.h"
+#include "soh/Enhancements/VeteranGrave.h"
 #include "soh/Enhancements/VeteranItemName.h"
 #include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Notification/Notification.h"
@@ -74,6 +76,7 @@ static uint8_t sMagicBoomerang = 0;
 static bool sJustForged = false;
 static std::string sQuestMessage;
 static uint8_t sCasingBroken = 0;
+static uint8_t sGraveBlockGone = 0;
 static bool sCodexDug = false;
 
 // The locked chest on the prison roof of Gerudo Fortress, its stone casing, and the flags they use.
@@ -191,7 +194,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "3"
+#define VETERAN_BUILD "4"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -418,6 +421,7 @@ static void InitCharms(bool isDebug) {
     sQuestMessage.clear();
     sCasingBroken = 0;
     sCodexDug = false;
+    sGraveBlockGone = 0;
 }
 
 static void LoadCharms() {
@@ -426,6 +430,7 @@ static void LoadCharms() {
     SaveManager::Instance->LoadData("swordStage", sSwordStage, (uint8_t)SWORD_NONE);
     SaveManager::Instance->LoadData("magicBoomerang", sMagicBoomerang, (uint8_t)0);
     SaveManager::Instance->LoadData("casingBroken", sCasingBroken, (uint8_t)0);
+    SaveManager::Instance->LoadData("graveBlockGone", sGraveBlockGone, (uint8_t)0);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
@@ -434,6 +439,7 @@ static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullS
     SaveManager::Instance->SaveData("swordStage", sSwordStage);
     SaveManager::Instance->SaveData("magicBoomerang", sMagicBoomerang);
     SaveManager::Instance->SaveData("casingBroken", sCasingBroken);
+    SaveManager::Instance->SaveData("graveBlockGone", sGraveBlockGone);
 }
 
 static void RegisterVeteranSaveData() {
@@ -443,6 +449,42 @@ static void RegisterVeteranSaveData() {
 }
 
 static RegisterShipInitFunc saveInitFunc(RegisterVeteranSaveData);
+
+extern "C" s32 VeteranOverworld_GraveBlockCleared(void) {
+    return sGraveBlockGone;
+}
+
+extern "C" void VeteranOverworld_ClearGraveBlock(void) {
+    sGraveBlockGone = 1;
+    Notification::Emit({ .message = "The block of time fades. What lies beneath, only a child could reach." });
+}
+
+// The pillar, block of time and target share one actor type of our own
+static void RegisterVeteranProp() {
+    if (gVeteranPropActorId >= 0) {
+        return;
+    }
+    ActorDBInit entry = {
+        "En_VeteranProp",
+        "Veteran Overworld prop",
+        -1,
+        ACTORCAT_BG,
+        (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED),
+        OBJECT_GAMEPLAY_KEEP,
+        static_cast<u32>(VeteranProp_InstanceSize()),
+        (ActorFunc)VeteranProp_Init,
+        (ActorFunc)VeteranProp_Destroy,
+        (ActorFunc)VeteranProp_Update,
+        (ActorFunc)VeteranProp_Draw,
+        nullptr,
+    };
+    gVeteranPropActorId = ActorDB::Instance->AddEntry(entry).entry.id;
+}
+
+static void UpdateGraveyard() {
+    RegisterVeteranProp();
+    VeteranGrave_Update(gPlayState);
+}
 
 static void SetChestItem(EnBox* chest, s16 getItemId) {
     chest->dyna.actor.params = (chest->dyna.actor.params & ~(0x7F << 5)) | (getItemId << 5);
@@ -475,6 +517,11 @@ static void RegisterVeteranOverworld() {
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);
+        if (VeteranGrave_IsCaveChest(gPlayState, &chest->dyna.actor)) {
+            sMagicBoomerang = 1;
+            sQuestMessage = "You found the %bMagic Boomerang%w!^It returns at once and can strike three foes.";
+            *should = false;
+        }
         if (IsStarChest(&chest->dyna.actor)) {
             sSwordStage = SWORD_STAR_METAL;
             sQuestMessage = "You found a lump of %rstar metal%w!^A Goron smith might know what to do with it.";
@@ -492,6 +539,7 @@ static void RegisterVeteranOverworld() {
     });
 
     COND_HOOK(OnPlayerUpdate, enabled, UpdateStarChest);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateGraveyard);
     COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBoomerangIcon(sMagicBoomerang != 0); });
     if (!enabled) {
         UpdateBoomerangIcon(false);
@@ -512,18 +560,25 @@ static void RegisterVeteranOverworld() {
         EnBox* chest = va_arg(args, EnBox*);
         if (IsStarChest(&chest->dyna.actor)) {
             *should = sSwordStage >= SWORD_STAR_METAL;
+        } else if (VeteranGrave_IsCaveChest(gPlayState, &chest->dyna.actor)) {
+            *should = sMagicBoomerang != 0;
         }
     });
 
     // The fortress does not load the boulder's object itself
     COND_VB_SHOULD(VB_SPAWN_ACTOR_WITHOUT_OBJECT, enabled, {
-        if (sSpawningCasing) {
+        if (sSpawningCasing || VeteranGrave_IsSpawning()) {
             *should = true;
         }
     });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
+        // Our cave borrows a grotto room, so its usual chest goes
+        if (VeteranGrave_IsCave(gPlayState) && !VeteranGrave_IsCaveChest(gPlayState, &chest->dyna.actor)) {
+            VeteranGrave_TakeCaveChest(&chest->dyna.actor);
+            return;
+        }
         if (IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_LEFT_CHEST_PARAMS) ||
             IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_CENTER_CHEST_PARAMS) ||
             IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {

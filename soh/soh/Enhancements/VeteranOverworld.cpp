@@ -187,7 +187,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "1"
+#define VETERAN_BUILD "2"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -289,7 +289,7 @@ static void BuildMedigoronMessage(u16* textId, bool* loadFromMessageTable) {
         return;
     }
     CustomMessage msg(text, text, text);
-    msg.Format();
+    msg.AutoFormat();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
 }
@@ -334,7 +334,7 @@ static void GrantCharm(Charm charm) {
 static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
     if (!sQuestMessage.empty() && *textId == ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN).textId) {
         CustomMessage msg(sQuestMessage, sQuestMessage, sQuestMessage);
-        msg.Format();
+        msg.AutoFormat();
         msg.LoadIntoFont();
         *loadFromMessageTable = false;
         sQuestMessage.clear();
@@ -365,7 +365,7 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
             break;
     }
     CustomMessage msg(text, text, text);
-    msg.Format();
+    msg.AutoFormat();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
     sPendingMessage = CHARM_NONE;

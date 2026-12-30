@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "12"
+#define VETERAN_BUILD "13"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -370,6 +370,7 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
         return;
     }
     std::string text;
+    bool verse = false;
     if (*textId == VETERAN_TEXT_TABLET) {
         if (!LINK_IS_ADULT) {
             text = "An old tablet, furred with silt. The water won't let you stay long enough to read it.";
@@ -391,11 +392,17 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
         text = "The plaque is blank, as if waiting for words first read elsewhere.";
     } else {
         sIceStage = static_cast<uint8_t>(MAX(sIceStage, 2));
-        text = "Stand where the %bfish god%w was fed, grown, and with eyes that see the truth.^Sing the %pprincess's "
-               "song%w upon my mark, and when I stand highest, send an arrow to me.";
+        verse = true;
+        text = "Unseen at your feet&where the %bFish God%w feeds,&yet high where no hand&has flown,^"
+               "%psing%w me up to my&midnight throne,&then strike, and the frost&is your own.";
     }
     CustomMessage msg(text, text, text);
-    msg.AutoFormat();
+    // The verse keeps its own line breaks
+    if (verse) {
+        msg.Format();
+    } else {
+        msg.AutoFormat();
+    }
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
 }

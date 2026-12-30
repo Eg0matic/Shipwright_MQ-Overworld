@@ -36,8 +36,8 @@ static const Vec3f sTabletPos = { -1036.0f, -1478.0f, 4102.0f };
 static const Vec3f sAlcovePos = { 1600.0f, 521.0f, 520.0f };
 static const Vec3f sPlaquePos = { 1533.0f, 521.0f, 520.0f };
 // The end of the ledge where Jabu-Jabu used to be fed
-static const Vec3f sMarkPos = { -1300.0f, 52.0f, -48.0f };
-static const Vec3f sChestPos = { -1390.0f, 52.0f, -48.0f };
+static const Vec3f sMarkPos = { -1540.0f, 52.0f, -48.0f };
+static const Vec3f sChestPos = { -1650.0f, 52.0f, -48.0f };
 
 #define PLAQUE_YAW ((s16)0x4000)
 #define CHEST_YAW ((s16)0xC000)
@@ -402,7 +402,7 @@ static void WatchForShot(PlayState* play) {
     if (moon.y > 0.9f && aimDot > MOON_AIM_COS) {
         VeteranOverworld_SetIceStage(3);
         Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
-        VeteranOverworld_Notify("Your arrow climbs into the moonlight. Something settles on the ledge behind you.");
+        VeteranOverworld_Notify("Your arrow climbs into the moonlight. Something settles onto the platform nearby.");
     }
 }
 

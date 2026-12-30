@@ -1,5 +1,5 @@
-// The Graveyard changes: a pair of cenotaphs only Hover Boots reach, a block of time that hides a crawl hole in the
-// north wall, and the little cave behind it where a boomerang wakes the Magic Boomerang's chest.
+// The Graveyard changes: a pair of cenotaphs only Hover Boots reach, a block of time that hides a crawl hole at the
+// foot of the ledge, and the little cave behind it where a boomerang wakes the Magic Boomerang's chest.
 
 #include "functions.h"
 #include "macros.h"
@@ -31,16 +31,18 @@ typedef struct {
 // A grotto value no vanilla hole uses, so the cave can be told apart from other visits to the same room
 #define CAVE_PARAMS 0x00FD
 #define CAVE_CHEST_PARAMS ((ENBOX_TYPE_BIG_DEFAULT << 12) | (GI_RUPEE_GREEN << 5) | 0x1B)
-// Turns a prop to face out from the Graveyard's north wall
-#define NORTH_WALL_YAW 0x017D
+// Turns a prop to face east, out from the foot of the ledge where the bean crate sits
+#define LEDGE_WALL_YAW 0x4000
+// The block is only a slab in the face of the wall, so it is no step up to the ledge
+#define TIMEBLOCK_DEPTH 0.1f
 
 // A matching pair, out of line with the fence so that a jump from it falls short of either
 static const Vec3f sCenotaphPos = { 690.0f, 180.0f, -200.0f };
 static const Vec3f sCenotaphTwinPos = { 690.0f, 180.0f, 360.0f };
-static const Vec3f sCrawlHolePos = { -300.0f, 120.0f, -537.0f };
-// Set into the wall, well away from the ledge so it is no step up to it
-static const Vec3f sTimeBlockPos = { -300.0f, 120.0f, -526.0f };
-static const Vec3f sCaveExitPos = { -300.0f, 120.0f, -485.0f };
+static const Vec3f sCrawlHolePos = { -800.0f, 120.0f, -420.0f };
+// Just proud of the wall (x -800), covering the hole
+static const Vec3f sTimeBlockPos = { -794.0f, 120.0f, -420.0f };
+static const Vec3f sCaveExitPos = { -755.0f, 120.0f, -420.0f };
 static const Vec3f sTargetPos = { 20.0f, 70.0f, -520.0f };
 static const Vec3f sCaveChestPos = { 95.0f, -60.0f, -314.0f };
 
@@ -76,6 +78,9 @@ void VeteranProp_Init(Actor* thisx, PlayState* play) {
             break;
         case PROP_TIMEBLOCK:
             Actor_SetScale(thisx, TIMEBLOCK_SCALE);
+            thisx->scale.z = TIMEBLOCK_DEPTH;
+            // The game stops everything else while the ocarina plays
+            thisx->flags |= ACTOR_FLAG_UPDATE_DURING_OCARINA;
             DynaPolyActor_Init(&this->dyna, DPM_UNK);
             CollisionHeader_GetVirtual((void*)gSongOfTimeBlockCol, &colHeader);
             this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, thisx, colHeader);
@@ -116,6 +121,7 @@ static void UpdateTimeBlock(VeteranProp* this, PlayState* play) {
     if (this->timer > 0) {
         this->timer--;
         Actor_SetScale(thisx, TIMEBLOCK_SCALE * this->timer / 40.0f);
+        thisx->scale.z = TIMEBLOCK_DEPTH * this->timer / 40.0f;
         if (this->timer == 0) {
             Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
             Actor_Kill(thisx);
@@ -192,7 +198,7 @@ static void UpdateCenotaph(VeteranProp* this, PlayState* play) {
 static void UpdateCrawlHole(VeteranProp* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
     Player* player = GET_PLAYER(play);
-    s16 facing = player->actor.shape.rot.y - (s16)(NORTH_WALL_YAW + 0x8000);
+    s16 facing = player->actor.shape.rot.y - (s16)(LEDGE_WALL_YAW + 0x8000);
 
     if (LINK_IS_ADULT || !VeteranOverworld_GraveBlockCleared() || play->transitionTrigger != TRANS_TRIGGER_OFF ||
         Player_InCsMode(play) || thisx->xzDistToPlayer > 55.0f || fabsf(thisx->yDistToPlayer) > 20.0f ||
@@ -205,7 +211,7 @@ static void UpdateCrawlHole(VeteranProp* this, PlayState* play) {
         // Leave as a grotto does, so the cave's way out brings Link back to the hole
         Play_SetupRespawnPoint(play, RESPAWN_MODE_RETURN, 0x0DFF);
         gSaveContext.respawn[RESPAWN_MODE_RETURN].pos = sCaveExitPos;
-        gSaveContext.respawn[RESPAWN_MODE_RETURN].yaw = NORTH_WALL_YAW;
+        gSaveContext.respawn[RESPAWN_MODE_RETURN].yaw = LEDGE_WALL_YAW;
         gSaveContext.respawn[RESPAWN_MODE_RETURN].data = CAVE_PARAMS;
         play->nextEntranceIndex = ENTR_GROTTOS_0;
         play->transitionType = TRANS_TYPE_FADE_BLACK;
@@ -317,10 +323,10 @@ void VeteranGrave_Update(PlayState* play) {
 
     if (play->sceneNum == SCENE_GRAVEYARD && play->roomCtx.curRoom.num == GRAVEYARD_ROOM) {
         SpawnProp(play, &sCenotaphPos, 0, PROP_CENOTAPH);
-        SpawnProp(play, &sCenotaphTwinPos, 0, PROP_CENOTAPH_TWIN);
-        SpawnProp(play, &sCrawlHolePos, NORTH_WALL_YAW, PROP_CRAWLHOLE);
+        SpawnProp(play, &sCenotaphTwinPos, (s16)0x8000, PROP_CENOTAPH_TWIN);
+        SpawnProp(play, &sCrawlHolePos, LEDGE_WALL_YAW, PROP_CRAWLHOLE);
         if (!VeteranOverworld_GraveBlockCleared()) {
-            SpawnProp(play, &sTimeBlockPos, NORTH_WALL_YAW, PROP_TIMEBLOCK);
+            SpawnProp(play, &sTimeBlockPos, LEDGE_WALL_YAW, PROP_TIMEBLOCK);
         }
         return;
     }

@@ -22,6 +22,8 @@ s32 VeteranIce_InstanceSize(void);
 
 // Run every frame: keeps the tablet, alcove, moon mark and chest in place and watches for the shot.
 void VeteranIce_Update(struct PlayState* play);
+// Puts the windmill wall back as the game made it.
+void VeteranIce_CloseWall(void);
 // True while the reward chest is being spawned without its usual object.
 s32 VeteranIce_IsSpawning(void);
 // Grown Link is standing on the revealed mark, so may aim almost straight up.

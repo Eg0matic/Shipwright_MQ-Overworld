@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "11"
+#define VETERAN_BUILD "12"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -607,6 +607,9 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnOpenText, enabled, BuildCodexMessage);
     COND_HOOK(OnOpenText, enabled, BuildIceMessage);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateIceQuest);
+    if (!enabled) {
+        VeteranIce_CloseWall();
+    }
     COND_VB_SHOULD(VB_BE_VALID_GRAVEDIGGING_SPOT, enabled, {
         if (*should && sSwordStage == SWORD_NEEDS_CODEX) {
             sSwordStage = SWORD_CODEX;

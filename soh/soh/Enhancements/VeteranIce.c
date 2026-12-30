@@ -1,6 +1,7 @@
 // The Ice Arrows quest: a sunken tablet in Lake Hylia, a plaque behind a false wall in Kakariko,
 // and a shot at the midnight moon from Zora's Fountain.
 #include "soh/Enhancements/VeteranIce.h"
+#include "soh/ResourceManagerHelpers.h"
 #include "functions.h"
 #include "macros.h"
 #include "variables.h"
@@ -8,6 +9,7 @@ extern PlayState* gPlayState;
 #include "src/overlays/actors/ovl_En_Box/z_en_box.h"
 
 #include "VeteranIceModel.h"
+#include "VeteranIceWall.h"
 
 typedef enum {
     ICE_TABLET,
@@ -30,14 +32,14 @@ static s32 sSpawning = false;
 // At the foot of the last pillar's mound below the way in from Zora's Domain, its back to the stone, facing
 // whoever comes from the shortcut. Ruto's Letter lies on the far side of the same mound.
 static const Vec3f sTabletPos = { -1036.0f, -1478.0f, 4102.0f };
-// Against the cliff on the high ground behind the windmill, opening towards it
-static const Vec3f sAlcovePos = { 1855.0f, 546.0f, 560.0f };
-static const Vec3f sPlaquePos = { 1849.0f, 546.0f, 560.0f };
+// Inside the windmill's east wall, on the high ground behind it. Nothing shows from outside.
+static const Vec3f sAlcovePos = { 1600.0f, 521.0f, 520.0f };
+static const Vec3f sPlaquePos = { 1533.0f, 521.0f, 520.0f };
 // The end of the ledge where Jabu-Jabu used to be fed
 static const Vec3f sMarkPos = { -1300.0f, 52.0f, -48.0f };
 static const Vec3f sChestPos = { -1390.0f, 52.0f, -48.0f };
 
-#define ALCOVE_YAW ((s16)0xC000)
+#define PLAQUE_YAW ((s16)0x4000)
 #define CHEST_YAW ((s16)0xC000)
 #define ICE_CHEST_FLAG 0x1E
 #define ICE_CHEST_PARAMS ((ENBOX_TYPE_BIG_DEFAULT << 12) | (GI_ARROW_ICE << 5) | ICE_CHEST_FLAG)
@@ -155,7 +157,7 @@ void VeteranIce_UpdateActor(Actor* thisx, PlayState* play) {
             CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
             break;
         case ICE_PLAQUE:
-            UpdateReading(thisx, play, 65.0f);
+            UpdateReading(thisx, play, 55.0f);
             break;
         case ICE_MOON_MARK:
             UpdateMoonMark(this, play);
@@ -165,7 +167,7 @@ void VeteranIce_UpdateActor(Actor* thisx, PlayState* play) {
     }
 }
 
-// The alcove's rock is seen from both sides; the false wall only from outside, so it never blocks the way out
+// The alcove's inside and the tablet are seen from both sides
 static void DrawStone(PlayState* play, Gfx* dList, s32 oneSided) {
     OPEN_DISPS(play->state.gfxCtx);
 
@@ -195,11 +197,7 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
             DrawStone(play, sIceTabletDL, false);
             break;
         case ICE_ALCOVE:
-            DrawStone(play, sIceAlcoveDL, false);
-            // The false wall: the Lens of Truth looks straight through it
-            if (!play->actorCtx.lensActive) {
-                DrawStone(play, sIceDoorDL, true);
-            }
+            DrawStone(play, sIceNookDL, false);
             break;
         case ICE_PLAQUE:
             DrawStone(play, sIcePlaqueDL, false);
@@ -222,6 +220,104 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
             }
             break;
     }
+}
+
+// The windmill's east wall is two triangles of the room's model, drawn by one command. That command is swapped for
+// our own copy of the wall, identical to look at, whose doorway can be left out.
+#define ICE_WALL_COMMAND 84
+// The game's vertices for the wall and the triangles drawn after it, 20 into its file, 32 of them
+#define ICE_WALL_VERTICES "__OTR__scenes/shared/spot01_scene/spot01_room_0Vtx_009220"
+#define ICE_WALL_PATCH "veteranAlcove"
+
+static const char* sWallLists[] = {
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_000570DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_000900DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_000C40DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_000FC0DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_0011F0DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_001390DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_001480DL_009A70",
+    "__OTR__scenes/shared/spot01_scene/spot01_room_0Set_001630DL_009A70",
+};
+
+static s32 sWallPatched = false;
+static CollisionHeader* sWallCollision = NULL;
+
+// Lets Link and the camera through the game's own wall, or puts it back. Ours stands in for it around the doorway.
+static void SetWallSolid(CollisionHeader* collision, s32 solid) {
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < collision->numPolygons; i++) {
+        CollisionPoly* poly = &collision->polyList[i];
+
+        for (j = 0; j < 3; j++) {
+            Vec3s* vertex = &collision->vtxList[poly->vtxData[j] & 0x1FFF];
+
+            if (vertex->x != 1600 || vertex->y > 622) {
+                break;
+            }
+        }
+        if (j == 3) {
+            if (solid) {
+                poly->flags_vIA = (u16)(poly->flags_vIA & 0x9FFF);
+            } else {
+                poly->flags_vIA = (u16)(poly->flags_vIA | 0x6000);
+            }
+        }
+    }
+}
+
+static void OpenWall(PlayState* play) {
+    static Gfx doorStart;
+    static s32 doorSaved = false;
+    s32 i;
+
+    if (!sWallPatched) {
+        Vtx* vertices = ResourceMgr_LoadVtxByName(ICE_WALL_VERTICES);
+        Gfx call = gsSPDisplayList(sWallDL);
+        Gfx restore = gsSPVertex(vertices + 20, 32, 0);
+
+        if (vertices == NULL) {
+            return;
+        }
+        sWallDL[ARRAY_COUNT(sWallDL) - 2] = restore;
+        for (i = 0; i < ARRAY_COUNT(sWallLists); i++) {
+            ResourceMgr_PatchGfxByName(sWallLists[i], ICE_WALL_PATCH, ICE_WALL_COMMAND, call);
+        }
+        sWallPatched = true;
+    }
+    sWallCollision = play->colCtx.colHeader;
+    SetWallSolid(sWallCollision, false);
+
+    // The Lens of Truth looks straight through the false part of the wall
+    if (!doorSaved) {
+        doorStart = sWallDoorDL[0];
+        doorSaved = true;
+    }
+    if (play->actorCtx.lensActive) {
+        Gfx end = gsSPEndDisplayList();
+
+        sWallDoorDL[0] = end;
+    } else {
+        sWallDoorDL[0] = doorStart;
+    }
+}
+
+void VeteranIce_CloseWall(void) {
+    s32 i;
+
+    if (!sWallPatched) {
+        return;
+    }
+    for (i = 0; i < ARRAY_COUNT(sWallLists); i++) {
+        ResourceMgr_UnpatchGfxByName(sWallLists[i], ICE_WALL_PATCH);
+    }
+    if (sWallCollision != NULL) {
+        SetWallSolid(sWallCollision, true);
+    }
+    sWallPatched = false;
 }
 
 static Actor* Find(PlayState* play, u8 category, s16 id, s16 params) {
@@ -341,8 +437,9 @@ void VeteranIce_Update(PlayState* play) {
             SpawnProp(play, &sTabletPos, (s16)0x8000, ICE_TABLET);
             break;
         case SCENE_KAKARIKO_VILLAGE:
-            SpawnProp(play, &sAlcovePos, ALCOVE_YAW, ICE_ALCOVE);
-            SpawnProp(play, &sPlaquePos, ALCOVE_YAW, ICE_PLAQUE);
+            OpenWall(play);
+            SpawnProp(play, &sAlcovePos, 0, ICE_ALCOVE);
+            SpawnProp(play, &sPlaquePos, PLAQUE_YAW, ICE_PLAQUE);
             break;
         case SCENE_ZORAS_FOUNTAIN:
             SpawnProp(play, &sMarkPos, 0, ICE_MOON_MARK);

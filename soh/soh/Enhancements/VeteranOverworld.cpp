@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "10"
+#define VETERAN_BUILD "11"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -371,8 +371,11 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
     }
     std::string text;
     if (*textId == VETERAN_TEXT_TABLET) {
-        if (!LINK_IS_ADULT || !Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) {
-            text = "An old tablet, caked in silt. Only clear, deep water would show its words.";
+        if (!LINK_IS_ADULT) {
+            text = "An old tablet, furred with silt. The water won't let you stay long enough to read it.";
+        } else if (!Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) {
+            text = "The carving is too faint to read in the bare daylight.^It seems made to be read %bthrough deep "
+                   "water%w.";
         } else if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) != EQUIP_VALUE_BOOTS_IRON) {
             text = "The water tugs at you. You can't hold still long enough to read.";
         } else {

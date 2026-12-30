@@ -27,8 +27,9 @@ typedef struct {
 s16 gVeteranIceActorId = -1;
 static s32 sSpawning = false;
 
-// Among the pillars below the way in from Zora's Domain, facing whoever comes from it
-static const Vec3f sTabletPos = { -920.0f, -1520.0f, 3850.0f };
+// At the foot of the last pillar's mound below the way in from Zora's Domain, its back to the stone, facing
+// whoever comes from the shortcut. Ruto's Letter lies on the far side of the same mound.
+static const Vec3f sTabletPos = { -1036.0f, -1478.0f, 4102.0f };
 // Against the cliff on the high ground behind the windmill, opening towards it
 static const Vec3f sAlcovePos = { 1855.0f, 546.0f, 560.0f };
 static const Vec3f sPlaquePos = { 1849.0f, 546.0f, 560.0f };

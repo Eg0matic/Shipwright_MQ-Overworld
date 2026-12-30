@@ -1,5 +1,5 @@
-// The Graveyard changes: a cenotaph only Hover Boots reach, a block of time that hides a hole under the ledge, and
-// the little cave below it where a boomerang wakes the Magic Boomerang's chest.
+// The Graveyard changes: a pair of cenotaphs only Hover Boots reach, a block of time that hides a crawl hole in the
+// north wall, and the little cave behind it where a boomerang wakes the Magic Boomerang's chest.
 
 #include "functions.h"
 #include "macros.h"
@@ -13,7 +13,7 @@
 
 s16 gVeteranPropActorId = -1;
 
-typedef enum { PROP_CENOTAPH, PROP_TIMEBLOCK, PROP_TARGET } PropType;
+typedef enum { PROP_CENOTAPH, PROP_TIMEBLOCK, PROP_TARGET, PROP_CENOTAPH_TWIN, PROP_CRAWLHOLE } PropType;
 
 typedef struct {
     DynaPolyActor dyna;
@@ -22,19 +22,25 @@ typedef struct {
     s16 lastSong;  // time block: the song heard on the last frame
     s16 songTimer; // time block: frames until the song has finished playing back
     u8 listening;  // time block: the ocarina is out for us
-    u8 struck;     // target: hit during this visit
+    u8 struck;     // target: hit during this visit; cenotaph: heart piece already set out
 } VeteranProp;
 
 #define GRAVEYARD_ROOM 1
 #define CENOTAPH_HEART_PARAMS ((0x19 << 8) | ITEM00_HEART_PIECE)
 #define TIMEBLOCK_SCALE 0.6f
 // A grotto value no vanilla hole uses, so the cave can be told apart from other visits to the same room
-#define CAVE_HOLE_PARAMS 0x00FD
+#define CAVE_PARAMS 0x00FD
 #define CAVE_CHEST_PARAMS ((ENBOX_TYPE_BIG_DEFAULT << 12) | (GI_RUPEE_GREEN << 5) | 0x1B)
+// Turns a prop to face out from the Graveyard's north wall
+#define NORTH_WALL_YAW 0x017D
 
-// The fence's west face is at x 936, so the cap's edge stands 182 units clear of it
-static const Vec3f sCenotaphPos = { 714.0f, 180.0f, -60.0f };
-static const Vec3f sTimeBlockPos = { -760.0f, 120.0f, -460.0f };
+// A matching pair, out of line with the fence so that a jump from it falls short of either
+static const Vec3f sCenotaphPos = { 690.0f, 180.0f, -200.0f };
+static const Vec3f sCenotaphTwinPos = { 690.0f, 180.0f, 360.0f };
+static const Vec3f sCrawlHolePos = { -300.0f, 120.0f, -537.0f };
+// Set into the wall, well away from the ledge so it is no step up to it
+static const Vec3f sTimeBlockPos = { -300.0f, 120.0f, -526.0f };
+static const Vec3f sCaveExitPos = { -300.0f, 120.0f, -485.0f };
 static const Vec3f sTargetPos = { 20.0f, 70.0f, -520.0f };
 static const Vec3f sCaveChestPos = { 95.0f, -60.0f, -314.0f };
 
@@ -63,6 +69,7 @@ void VeteranProp_Init(Actor* thisx, PlayState* play) {
 
     switch (thisx->params) {
         case PROP_CENOTAPH:
+        case PROP_CENOTAPH_TWIN:
             Actor_SetScale(thisx, 1.0f);
             DynaPolyActor_Init(&this->dyna, DPM_UNK);
             this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, thisx, &sCenotaphCol);
@@ -72,6 +79,9 @@ void VeteranProp_Init(Actor* thisx, PlayState* play) {
             DynaPolyActor_Init(&this->dyna, DPM_UNK);
             CollisionHeader_GetVirtual((void*)gSongOfTimeBlockCol, &colHeader);
             this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, thisx, colHeader);
+            break;
+        case PROP_CRAWLHOLE:
+            Actor_SetScale(thisx, 1.0f);
             break;
         default:
             Actor_SetScale(thisx, 1.0f);
@@ -90,7 +100,7 @@ void VeteranProp_Destroy(Actor* thisx, PlayState* play) {
 
     if (thisx->params == PROP_TARGET) {
         Collider_DestroyCylinder(play, &this->collider);
-    } else {
+    } else if (thisx->params != PROP_CRAWLHOLE) {
         DynaPoly_DeleteBgActor(play, &play->colCtx.dyna, this->dyna.bgId);
     }
 }
@@ -167,6 +177,43 @@ static void UpdateTarget(VeteranProp* this, PlayState* play) {
     CollisionCheck_SetAC(play, &play->colChkCtx, &this->collider.base);
 }
 
+// The heart piece for grown Link, set out once per visit until it has been taken
+static void UpdateCenotaph(VeteranProp* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+
+    if (!this->struck && LINK_IS_ADULT && !Flags_GetCollectible(play, 0x19)) {
+        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ITEM00, thisx->world.pos.x, thisx->world.pos.y + 202.0f,
+                    thisx->world.pos.z, 0, 0, 0, CENOTAPH_HEART_PARAMS);
+        this->struck = true;
+    }
+}
+
+// Young Link can crawl in once the block of time is gone
+static void UpdateCrawlHole(VeteranProp* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Player* player = GET_PLAYER(play);
+    s16 facing = player->actor.shape.rot.y - (s16)(NORTH_WALL_YAW + 0x8000);
+
+    if (LINK_IS_ADULT || !VeteranOverworld_GraveBlockCleared() || play->transitionTrigger != TRANS_TRIGGER_OFF ||
+        Player_InCsMode(play) || thisx->xzDistToPlayer > 55.0f || fabsf(thisx->yDistToPlayer) > 20.0f ||
+        ABS(facing) > 0x2000) {
+        return;
+    }
+
+    player->stateFlags2 |= PLAYER_STATE2_DO_ACTION_ENTER;
+    if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_A)) {
+        // Leave as a grotto does, so the cave's way out brings Link back to the hole
+        Play_SetupRespawnPoint(play, RESPAWN_MODE_RETURN, 0x0DFF);
+        gSaveContext.respawn[RESPAWN_MODE_RETURN].pos = sCaveExitPos;
+        gSaveContext.respawn[RESPAWN_MODE_RETURN].yaw = NORTH_WALL_YAW;
+        gSaveContext.respawn[RESPAWN_MODE_RETURN].data = CAVE_PARAMS;
+        play->nextEntranceIndex = ENTR_GROTTOS_0;
+        play->transitionType = TRANS_TYPE_FADE_BLACK;
+        play->transitionTrigger = TRANS_TRIGGER_START;
+        Sfx_PlaySfxCentered(NA_SE_OC_DOOR_OPEN);
+    }
+}
+
 void VeteranProp_Update(Actor* thisx, PlayState* play) {
     VeteranProp* this = (VeteranProp*)thisx;
 
@@ -174,6 +221,10 @@ void VeteranProp_Update(Actor* thisx, PlayState* play) {
         UpdateTimeBlock(this, play);
     } else if (thisx->params == PROP_TARGET) {
         UpdateTarget(this, play);
+    } else if (thisx->params == PROP_CENOTAPH) {
+        UpdateCenotaph(this, play);
+    } else if (thisx->params == PROP_CRAWLHOLE) {
+        UpdateCrawlHole(this, play);
     }
 }
 
@@ -195,7 +246,9 @@ void VeteranProp_Draw(Actor* thisx, PlayState* play) {
         gDPSetCombineLERP(POLY_OPA_DISP++, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0,
                           COMBINED);
         gSPSetGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_SHADING_SMOOTH);
-        gSPDisplayList(POLY_OPA_DISP++, thisx->params == PROP_CENOTAPH ? (Gfx*)sCenotaphDL : (Gfx*)sTargetDL);
+        gSPDisplayList(POLY_OPA_DISP++, thisx->params == PROP_TARGET      ? (Gfx*)sTargetDL
+                                        : thisx->params == PROP_CRAWLHOLE ? (Gfx*)sCrawlHoleDL
+                                                                          : (Gfx*)sCenotaphDL);
         gDPPipeSync(POLY_OPA_DISP++);
     }
 
@@ -220,15 +273,21 @@ static Actor* Spawn(PlayState* play, s16 id, const Vec3f* pos, s16 yaw, s16 para
     return actor;
 }
 
-// Our props share one actor type, filed under scenery, so the target is moved where targeting looks
-static void SpawnProp(PlayState* play, const Vec3f* pos, PropType type) {
-    u8 category = type == PROP_TARGET ? ACTORCAT_SWITCH : ACTORCAT_BG;
+// Our props share one actor type, filed under scenery. The game pauses scenery while Link plays the ocarina and reads
+// prompts set after his own update, so the block and hole are moved to where such actors are kept.
+static void SpawnProp(PlayState* play, const Vec3f* pos, s16 yaw, PropType type) {
+    u8 category = ACTORCAT_BG;
     Actor* actor;
 
+    if (type == PROP_TARGET) {
+        category = ACTORCAT_SWITCH;
+    } else if (type == PROP_TIMEBLOCK || type == PROP_CRAWLHOLE) {
+        category = ACTORCAT_ITEMACTION;
+    }
     if (FindProp(play, category, gVeteranPropActorId, type) != NULL) {
         return;
     }
-    actor = Spawn(play, gVeteranPropActorId, pos, 0, type);
+    actor = Spawn(play, gVeteranPropActorId, pos, yaw, type);
     if (actor != NULL && category != ACTORCAT_BG) {
         Actor_ChangeCategory(play, &play->actorCtx, actor, category);
     }
@@ -239,7 +298,7 @@ s32 VeteranGrave_IsSpawning(void) {
 }
 
 s32 VeteranGrave_IsCave(PlayState* play) {
-    return play->sceneNum == SCENE_GROTTOS && gSaveContext.respawn[RESPAWN_MODE_RETURN].data == CAVE_HOLE_PARAMS;
+    return play->sceneNum == SCENE_GROTTOS && gSaveContext.respawn[RESPAWN_MODE_RETURN].data == CAVE_PARAMS;
 }
 
 s32 VeteranGrave_IsCaveChest(PlayState* play, Actor* actor) {
@@ -257,19 +316,11 @@ void VeteranGrave_Update(PlayState* play) {
     }
 
     if (play->sceneNum == SCENE_GRAVEYARD && play->roomCtx.curRoom.num == GRAVEYARD_ROOM) {
-        SpawnProp(play, &sCenotaphPos, PROP_CENOTAPH);
-        // The heart piece for grown Link, until it has been taken
-        if (LINK_IS_ADULT && !Flags_GetCollectible(play, 0x19) &&
-            FindProp(play, ACTORCAT_MISC, ACTOR_EN_ITEM00, CENOTAPH_HEART_PARAMS) == NULL) {
-            Vec3f top = { sCenotaphPos.x, sCenotaphPos.y + 202.0f, sCenotaphPos.z };
-
-            Spawn(play, ACTOR_EN_ITEM00, &top, 0, CENOTAPH_HEART_PARAMS);
-        }
+        SpawnProp(play, &sCenotaphPos, 0, PROP_CENOTAPH);
+        SpawnProp(play, &sCenotaphTwinPos, 0, PROP_CENOTAPH_TWIN);
+        SpawnProp(play, &sCrawlHolePos, NORTH_WALL_YAW, PROP_CRAWLHOLE);
         if (!VeteranOverworld_GraveBlockCleared()) {
-            SpawnProp(play, &sTimeBlockPos, PROP_TIMEBLOCK);
-        } else if (!LINK_IS_ADULT && FindProp(play, ACTORCAT_ITEMACTION, ACTOR_DOOR_ANA, CAVE_HOLE_PARAMS) == NULL &&
-                   FindProp(play, ACTORCAT_BG, gVeteranPropActorId, PROP_TIMEBLOCK) == NULL) {
-            Spawn(play, ACTOR_DOOR_ANA, &sTimeBlockPos, 0, CAVE_HOLE_PARAMS);
+            SpawnProp(play, &sTimeBlockPos, NORTH_WALL_YAW, PROP_TIMEBLOCK);
         }
         return;
     }
@@ -277,7 +328,7 @@ void VeteranGrave_Update(PlayState* play) {
     if (VeteranGrave_IsCave(play) && play->roomCtx.curRoom.num == 0) {
         VeteranProp* target;
 
-        SpawnProp(play, &sTargetPos, PROP_TARGET);
+        SpawnProp(play, &sTargetPos, 0, PROP_TARGET);
         target = (VeteranProp*)FindProp(play, ACTORCAT_SWITCH, gVeteranPropActorId, PROP_TARGET);
         // Once found, the chest stays where it is, open
         if (target != NULL && (target->struck || VeteranOverworld_HasMagicBoomerang()) &&

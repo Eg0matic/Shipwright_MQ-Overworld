@@ -194,7 +194,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "4"
+#define VETERAN_BUILD "5"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -456,7 +456,7 @@ extern "C" s32 VeteranOverworld_GraveBlockCleared(void) {
 
 extern "C" void VeteranOverworld_ClearGraveBlock(void) {
     sGraveBlockGone = 1;
-    Notification::Emit({ .message = "The block of time fades. What lies beneath, only a child could reach." });
+    Notification::Emit({ .message = "The block of time fades. Only a child could fit through what lies behind it." });
 }
 
 // The pillar, block of time and target share one actor type of our own

@@ -1,5 +1,5 @@
-// Lines for the Zora who return to the Domain and River after the Water Temple. Their text ids are picked in
-// EnZo_GetTextId; the actors themselves come from the healed room setups of the decay mods.
+// Lines for the Zora who return to the Domain, River and Lake Hylia after the Water Temple. Their text ids are picked
+// in EnZo_GetTextId; the actors themselves come from the healed room setups of the decay mods.
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/ShipInit.hpp"
@@ -14,6 +14,7 @@ static const char* sHealedZoraLines[] = {
     "I dreamed for so long. Was it really seven years?",
     "Princess Ruto is safe? She won't be coming home, will she...",
     "I was going to Hyrule Castle for help. Am I too late?",
+    "The Domain was freezing, so I swam down to search the Water Temple... and the lake is back! Was that you?",
 };
 
 static void BuildHealedZoraMessage(uint16_t* textId, bool* loadFromMessageTable) {

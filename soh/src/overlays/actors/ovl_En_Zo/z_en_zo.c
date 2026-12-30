@@ -362,7 +362,7 @@ u16 EnZo_GetTextId(PlayState* play, Actor* thisx) {
     u16 textId;
 
     // Zora who return after the Water Temple, placed by the decay mods (lines in HealedZoraDialogue.cpp)
-    if ((thisx->params & 0x3F) >= 0x30 && (thisx->params & 0x3F) <= 0x36) {
+    if ((thisx->params & 0x3F) >= 0x30 && (thisx->params & 0x3F) <= 0x37) {
         return 0x71C0 + ((thisx->params & 0x3F) - 0x30);
     }
 
@@ -463,7 +463,7 @@ s16 func_80B61298(PlayState* play, Actor* thisx) {
             return NPC_TALK_STATE_TALKING;
 
         case TEXT_STATE_CLOSING:
-            if (thisx->textId >= 0x71C0 && thisx->textId <= 0x71C6) {
+            if (thisx->textId >= 0x71C0 && thisx->textId <= 0x71C7) {
                 return NPC_TALK_STATE_IDLE;
             }
             switch (thisx->textId) {

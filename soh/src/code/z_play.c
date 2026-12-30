@@ -473,10 +473,12 @@ void Play_Init(GameState* thisx) {
         gSaveContext.sceneLayer = (Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP)) ? 3 : 2;
     } else if ((gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_DOMAIN ||
                 gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_RIVER ||
-                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_FOUNTAIN) &&
+                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_ZORAS_FOUNTAIN ||
+                gEntranceTable[((void)0, gSaveContext.entranceIndex)].scene == SCENE_LAKE_HYLIA) &&
                LINK_IS_ADULT && !IS_CUTSCENE_LAYER) {
-        // Domain, River and Fountain use the adult night slot for their healed state after the Water Temple, so the
-        // slot must not be chosen by the time of day. If no mod fills it, the game falls back to the adult day setup.
+        // Domain, River, Fountain and Lake Hylia use the adult night slot for their healed state after the Water
+        // Temple, so the slot must not be chosen by the time of day. If no mod fills it, the game falls back to the
+        // adult day setup.
         gSaveContext.sceneLayer = Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)
                                       ? SCENE_LAYER_ADULT_NIGHT
                                       : SCENE_LAYER_ADULT_DAY;

@@ -184,7 +184,8 @@ void BgSpot06Objects_Init(Actor* thisx, PlayState* play) {
             this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, thisx, colHeader);
             this->actionFunc = BgSpot06Objects_DoNothing;
 
-            if (!LINK_IS_ADULT) {
+            // The Water Temple also thaws the way through to Zora's Domain
+            if (!LINK_IS_ADULT || Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
                 Actor_Kill(thisx);
             }
             break;

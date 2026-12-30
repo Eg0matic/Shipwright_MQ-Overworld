@@ -11478,6 +11478,8 @@ static Gfx sHeroAdultDL[] = {
     gsSPEndDisplayList(),
 };
 
+MtxF gVeteranHeadMtxF;
+
 // Child then adult for each mask: the model and its size
 static const struct {
     Gfx* dl;

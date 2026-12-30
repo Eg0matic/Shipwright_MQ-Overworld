@@ -614,6 +614,11 @@ void EnZo_Init(Actor* thisx, PlayState* play) {
         this->canSpeak = true;
         this->alpha = 255.0f;
         this->actionFunc = EnZo_Standing;
+    } else if ((this->actor.params & 0x3F) == 0x37) {
+        // the Zora over the Water Temple stays at the surface, so he can be seen from the shore
+        Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, ENZO_ANIM_3);
+        this->alpha = 255.0f;
+        this->actionFunc = EnZo_TreadWater;
     } else {
         this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
         this->actionFunc = EnZo_Submerged;
@@ -689,7 +694,7 @@ void EnZo_TreadWater(EnZo* this, PlayState* play) {
 
     if (EnZo_PlayerInProximity(this, play) != 0) {
         this->timeToDive = Rand_S16Offset(40, 40);
-    } else if (DECR(this->timeToDive) == 0) {
+    } else if ((this->actor.params & 0x3F) != 0x37 && DECR(this->timeToDive) == 0) {
         f32 startFrame;
         Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, ENZO_ANIM_4);
         this->canSpeak = false;

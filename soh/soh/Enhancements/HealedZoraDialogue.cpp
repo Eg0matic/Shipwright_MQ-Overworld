@@ -14,7 +14,7 @@ static const char* sHealedZoraLines[] = {
     "I dreamed for so long. Was it really seven years?",
     "Princess Ruto is safe? She won't be coming home, will she...",
     "I was going to Hyrule Castle for help. Am I too late?",
-    "The Domain was freezing, so I swam down to search the Water Temple... and the lake is back! Was that you?",
+    "Spring has come back! Even the lake is full again. But where has Princess Ruto gone?",
 };
 
 static void BuildHealedZoraMessage(uint16_t* textId, bool* loadFromMessageTable) {

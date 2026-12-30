@@ -194,7 +194,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "7"
+#define VETERAN_BUILD "8"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -513,7 +513,10 @@ static void RegisterVeteranOverworld() {
             *should = false;
         }
     });
-    COND_HOOK(OnSceneInit, enabled, [](int16_t sceneNum) { sJustForged = false; });
+    COND_HOOK(OnSceneInit, enabled, [](int16_t sceneNum) {
+        sJustForged = false;
+        VeteranGrave_OnSceneInit(sceneNum);
+    });
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
         EnBox* chest = va_arg(args, EnBox*);

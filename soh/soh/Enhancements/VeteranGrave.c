@@ -327,17 +327,19 @@ void VeteranGrave_TakeCaveChest(Actor* chest) {
 
 // The borrowed grave's way out leads to its own headstone; send Link back to the crawl hole instead
 static void UpdateCryptExit(PlayState* play) {
-    if (play->sceneNum != SCENE_REDEAD_GRAVE) {
-        if (play->transitionTrigger == TRANS_TRIGGER_OFF) {
-            sInCrypt = false;
-        }
-        return;
-    }
-    if (sInCrypt && play->transitionTrigger != TRANS_TRIGGER_OFF &&
+    if (sInCrypt && play->sceneNum == SCENE_REDEAD_GRAVE && play->transitionTrigger != TRANS_TRIGGER_OFF &&
         gEntranceTable[play->nextEntranceIndex].scene == SCENE_GRAVEYARD) {
         gSaveContext.respawnFlag = 2;
         play->nextEntranceIndex = gSaveContext.respawn[RESPAWN_MODE_RETURN].entranceIndex;
         play->transitionType = TRANS_TYPE_FADE_BLACK;
+    }
+}
+
+// Forget the crypt only on arriving somewhere else. The game goes on updating the old scene for a frame after a fade
+// has finished, so that is too early to decide.
+void VeteranGrave_OnSceneInit(s16 sceneNum) {
+    if (sceneNum != SCENE_REDEAD_GRAVE) {
+        sInCrypt = false;
     }
 }
 

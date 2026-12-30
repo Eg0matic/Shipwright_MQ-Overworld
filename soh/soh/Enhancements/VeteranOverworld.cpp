@@ -194,7 +194,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "6"
+#define VETERAN_BUILD "7"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -572,9 +572,16 @@ static void RegisterVeteranOverworld() {
         }
     });
 
+    // ...and its ReDead
+    COND_ID_HOOK(OnActorInit, ACTOR_EN_RD, enabled, [](void* actorRef) {
+        if (VeteranGrave_IsCave(gPlayState)) {
+            Actor_Kill(static_cast<Actor*>(actorRef));
+        }
+    });
+
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOX, enabled, [](void* actorRef) {
         EnBox* chest = static_cast<EnBox*>(actorRef);
-        // Our cave borrows a grotto room, so its usual chest goes
+        // Our crypt borrows a grave, so its usual chest goes
         if (VeteranGrave_IsCave(gPlayState) && !VeteranGrave_IsCaveChest(gPlayState, &chest->dyna.actor)) {
             VeteranGrave_TakeCaveChest(&chest->dyna.actor);
             return;

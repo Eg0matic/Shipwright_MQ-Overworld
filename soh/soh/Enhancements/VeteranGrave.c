@@ -28,8 +28,6 @@ typedef struct {
 #define GRAVEYARD_ROOM 1
 #define CENOTAPH_HEART_PARAMS ((0x19 << 8) | ITEM00_HEART_PIECE)
 #define TIMEBLOCK_SCALE 0.6f
-// A grotto value no vanilla hole uses, so the cave can be told apart from other visits to the same room
-#define CAVE_PARAMS 0x00FD
 #define CAVE_CHEST_PARAMS ((ENBOX_TYPE_BIG_DEFAULT << 12) | (GI_RUPEE_GREEN << 5) | 0x1B)
 // Turns a prop to face east, out from the foot of the ledge where the bean crate sits
 #define LEDGE_WALL_YAW 0x4000
@@ -43,11 +41,14 @@ static const Vec3f sCrawlHolePos = { -800.0f, 120.0f, -420.0f };
 // Just proud of the wall (x -800), covering the hole
 static const Vec3f sTimeBlockPos = { -794.0f, 120.0f, -420.0f };
 static const Vec3f sCaveExitPos = { -755.0f, 120.0f, -420.0f };
-static const Vec3f sTargetPos = { 20.0f, 70.0f, -520.0f };
-static const Vec3f sCaveChestPos = { 95.0f, -60.0f, -314.0f };
+// In the small stone grave the crypt borrows: on the back wall, and where its own chest stands
+static const Vec3f sTargetPos = { 0.0f, 90.0f, -396.0f };
+static const Vec3f sCaveChestPos = { 2.0f, -20.0f, -315.0f };
 
 static s16 sCaveChestYaw;
 static u8 sSpawning;
+// Set while Link is in the crypt, so the grave that lends its room is untouched on other visits
+static u8 sInCrypt;
 
 static ColliderCylinderInit sTargetColliderInit = {
     { COLTYPE_NONE, AT_NONE, AC_ON | AC_TYPE_PLAYER, OC1_NONE, OC2_TYPE_2, COLSHAPE_CYLINDER },
@@ -208,12 +209,12 @@ static void UpdateCrawlHole(VeteranProp* this, PlayState* play) {
 
     player->stateFlags2 |= PLAYER_STATE2_DO_ACTION_ENTER;
     if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_A)) {
-        // Leave as a grotto does, so the cave's way out brings Link back to the hole
+        // Remember this spot as a grotto does, so the crypt's way out brings Link back to the hole
         Play_SetupRespawnPoint(play, RESPAWN_MODE_RETURN, 0x0DFF);
         gSaveContext.respawn[RESPAWN_MODE_RETURN].pos = sCaveExitPos;
         gSaveContext.respawn[RESPAWN_MODE_RETURN].yaw = LEDGE_WALL_YAW;
-        gSaveContext.respawn[RESPAWN_MODE_RETURN].data = CAVE_PARAMS;
-        play->nextEntranceIndex = ENTR_GROTTOS_0;
+        sInCrypt = true;
+        play->nextEntranceIndex = ENTR_REDEAD_GRAVE_0;
         play->transitionType = TRANS_TYPE_FADE_BLACK;
         play->transitionTrigger = TRANS_TRIGGER_START;
         Sfx_PlaySfxCentered(NA_SE_OC_DOOR_OPEN);
@@ -242,6 +243,16 @@ void VeteranProp_Draw(Actor* thisx, PlayState* play) {
     if (thisx->params == PROP_TIMEBLOCK) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 100, 150, 200, 255);
         gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gSongOfTimeBlockDL);
+    } else if (thisx->params == PROP_CRAWLHOLE) {
+        // Blended over the wall, so the mouth of the hole has no hard edge
+        Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+        gSPMatrix(POLY_XLU_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+        gDPPipeSync(POLY_XLU_DISP++);
+        gDPSetCombineMode(POLY_XLU_DISP++, G_CC_SHADE, G_CC_SHADE);
+        gDPSetRenderMode(POLY_XLU_DISP++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+        gSPClearGeometryMode(POLY_XLU_DISP++, G_FOG | G_LIGHTING | G_CULL_BACK);
+        gSPDisplayList(POLY_XLU_DISP++, sCrawlHoleDL);
+        gDPPipeSync(POLY_XLU_DISP++);
     } else {
         gDPPipeSync(POLY_OPA_DISP++);
         gDPSetTextureLUT(POLY_OPA_DISP++, G_TT_NONE);
@@ -252,9 +263,7 @@ void VeteranProp_Draw(Actor* thisx, PlayState* play) {
         gDPSetCombineLERP(POLY_OPA_DISP++, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0,
                           COMBINED);
         gSPSetGeometryMode(POLY_OPA_DISP++, G_LIGHTING | G_SHADING_SMOOTH);
-        gSPDisplayList(POLY_OPA_DISP++, thisx->params == PROP_TARGET      ? (Gfx*)sTargetDL
-                                        : thisx->params == PROP_CRAWLHOLE ? (Gfx*)sCrawlHoleDL
-                                                                          : (Gfx*)sCenotaphDL);
+        gSPDisplayList(POLY_OPA_DISP++, thisx->params == PROP_TARGET ? (Gfx*)sTargetDL : (Gfx*)sCenotaphDL);
         gDPPipeSync(POLY_OPA_DISP++);
     }
 
@@ -304,7 +313,7 @@ s32 VeteranGrave_IsSpawning(void) {
 }
 
 s32 VeteranGrave_IsCave(PlayState* play) {
-    return play->sceneNum == SCENE_GROTTOS && gSaveContext.respawn[RESPAWN_MODE_RETURN].data == CAVE_PARAMS;
+    return sInCrypt && play->sceneNum == SCENE_REDEAD_GRAVE;
 }
 
 s32 VeteranGrave_IsCaveChest(PlayState* play, Actor* actor) {
@@ -316,7 +325,24 @@ void VeteranGrave_TakeCaveChest(Actor* chest) {
     Actor_Kill(chest);
 }
 
+// The borrowed grave's way out leads to its own headstone; send Link back to the crawl hole instead
+static void UpdateCryptExit(PlayState* play) {
+    if (play->sceneNum != SCENE_REDEAD_GRAVE) {
+        if (play->transitionTrigger == TRANS_TRIGGER_OFF) {
+            sInCrypt = false;
+        }
+        return;
+    }
+    if (sInCrypt && play->transitionTrigger != TRANS_TRIGGER_OFF &&
+        gEntranceTable[play->nextEntranceIndex].scene == SCENE_GRAVEYARD) {
+        gSaveContext.respawnFlag = 2;
+        play->nextEntranceIndex = gSaveContext.respawn[RESPAWN_MODE_RETURN].entranceIndex;
+        play->transitionType = TRANS_TYPE_FADE_BLACK;
+    }
+}
+
 void VeteranGrave_Update(PlayState* play) {
+    UpdateCryptExit(play);
     if (play->roomCtx.status != 0 || play->csCtx.state != CS_STATE_IDLE) {
         return;
     }

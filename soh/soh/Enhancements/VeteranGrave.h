@@ -18,6 +18,8 @@ s32 VeteranProp_InstanceSize(void);
 
 // Run every frame: keeps the pillar, time block, hole and cave target in place.
 void VeteranGrave_Update(struct PlayState* play);
+// Forgets the crypt once Link has arrived anywhere else.
+void VeteranGrave_OnSceneInit(s16 sceneNum);
 // True while one of our own actors is being spawned without its usual object.
 s32 VeteranGrave_IsSpawning(void);
 // The hidden cave under the Graveyard ledge.

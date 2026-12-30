@@ -2,12 +2,11 @@
 // and a shot at the midnight moon from Zora's Fountain.
 #include "soh/Enhancements/VeteranIce.h"
 #include "soh/ResourceManagerHelpers.h"
+#include <math.h>
 #include "functions.h"
 #include "macros.h"
 #include "variables.h"
 extern PlayState* gPlayState;
-#include "src/overlays/actors/ovl_En_Box/z_en_box.h"
-
 #include "VeteranIceModel.h"
 #include "VeteranIceWall.h"
 
@@ -16,18 +15,19 @@ typedef enum {
     ICE_ALCOVE,
     ICE_PLAQUE,
     ICE_MOON_MARK,
+    ICE_PRIZE,
 } IcePropType;
 
 typedef struct {
     DynaPolyActor dyna;
     ColliderCylinder collider;
-    u8 listening;
-    s16 lastSong;
-    s16 songTimer;
+    s16 fallTimer;
 } VeteranIce;
 
 s16 gVeteranIceActorId = -1;
-static s32 sSpawning = false;
+// Set while the Sun's Song has the moon waiting in the gap, and between the shot and the arrows' fall
+static s32 sMoonUp = false;
+static s32 sFallPending = false;
 
 // At the foot of the last pillar's mound below the way in from Zora's Domain, its back to the stone, facing
 // whoever comes from the shortcut. Ruto's Letter lies on the far side of the same mound.
@@ -37,15 +37,16 @@ static const Vec3f sAlcovePos = { 1600.0f, 521.0f, 520.0f };
 static const Vec3f sPlaquePos = { 1533.0f, 521.0f, 520.0f };
 // The end of the ledge where Jabu-Jabu used to be fed
 static const Vec3f sMarkPos = { -1540.0f, 52.0f, -48.0f };
-static const Vec3f sChestPos = { -1650.0f, 52.0f, -48.0f };
+// Due east of the mark, low in the gap between the cliffs: 16 degrees up
+static const Vec3f sMoonDir = { 0.9611f, 0.2756f, 0.0168f };
 
 #define PLAQUE_YAW ((s16)0x4000)
-#define CHEST_YAW ((s16)0xC000)
-#define ICE_CHEST_FLAG 0x1E
-#define ICE_CHEST_PARAMS ((ENBOX_TYPE_BIG_DEFAULT << 12) | (GI_ARROW_ICE << 5) | ICE_CHEST_FLAG)
-#define MARK_RADIUS 60.0f
-// How close to the middle of the moon the aim has to be, as the cosine of 7 degrees
-#define MOON_AIM_COS 0.9925f
+// Marks the arrows as taken, in the fountain's chest flags
+#define ICE_PRIZE_FLAG 0x1E
+#define ICE_FALL_FRAMES 60
+#define MARK_RADIUS 70.0f
+// How close to the middle of the moon the aim has to be, as the cosine of 8 degrees
+#define MOON_AIM_COS 0.99f
 
 static ColliderCylinderInit sTabletColliderInit = {
     { COLTYPE_NONE, AT_NONE, AC_NONE, OC1_ON | OC1_TYPE_PLAYER, OC2_TYPE_1, COLSHAPE_CYLINDER },
@@ -60,9 +61,7 @@ s32 VeteranIce_InstanceSize(void) {
 void VeteranIce_Init(Actor* thisx, PlayState* play) {
     VeteranIce* this = (VeteranIce*)thisx;
 
-    this->listening = false;
-    this->lastSong = 0xFF;
-    this->songTimer = 0;
+    this->fallTimer = 0;
     Actor_SetScale(thisx, 1.0f);
     switch (thisx->params) {
         case ICE_TABLET:
@@ -79,9 +78,14 @@ void VeteranIce_Init(Actor* thisx, PlayState* play) {
             thisx->textId = VETERAN_TEXT_PLAQUE;
             Actor_SetFocus(thisx, 40.0f);
             break;
+        case ICE_MOON_MARK:
+            sMoonUp = false;
+            break;
+        case ICE_PRIZE:
+            this->fallTimer = sFallPending ? ICE_FALL_FRAMES : 0;
+            sFallPending = false;
+            break;
         default:
-            // The game stops everything else while the ocarina plays
-            thisx->flags |= ACTOR_FLAG_UPDATE_DURING_OCARINA;
             break;
     }
 }
@@ -106,44 +110,40 @@ static void UpdateReading(Actor* thisx, PlayState* play, f32 range) {
     }
 }
 
-// Zelda's Lullaby on the mark brings midnight, since time stands still at the fountain
-static void UpdateMoonMark(VeteranIce* this, PlayState* play) {
+// Falls from the moon to the mark, then waits to be picked up
+static void UpdatePrize(VeteranIce* this, PlayState* play) {
+    static Vec3f still = { 0.0f, 0.0f, 0.0f };
+    static Color_RGBA8 white = { 255, 255, 255, 255 };
+    static Color_RGBA8 blue = { 80, 180, 255, 255 };
     Actor* thisx = &this->dyna.actor;
-    Player* player = GET_PLAYER(play);
-    s16 song = play->msgCtx.lastPlayedSong;
-    s16 previousSong = this->lastSong;
+    f32 distance = 0.0f;
+    Vec3f spark;
 
-    this->lastSong = song;
-    if (!LINK_IS_ADULT || VeteranOverworld_IceStage() != 2) {
+    if (Actor_HasParent(thisx, play)) {
+        Flags_SetTreasure(play, ICE_PRIZE_FLAG);
+        Actor_Kill(thisx);
         return;
     }
 
-    if (!this->listening) {
-        if (thisx->xzDistToPlayer < MARK_RADIUS) {
-            if (player->stateFlags2 & PLAYER_STATE2_ATTEMPT_PLAY_FOR_ACTOR) {
-                func_8010BD58(play, OCARINA_ACTION_FREE_PLAY);
-                this->listening = true;
-                this->songTimer = 0;
-            } else {
-                player->stateFlags2 |= PLAYER_STATE2_NEAR_OCARINA_ACTOR;
-            }
-        }
-        return;
-    }
-
-    if (play->msgCtx.ocarinaMode == OCARINA_MODE_04) {
-        this->listening = false;
-    }
-    if (song == OCARINA_SONG_LULLABY) {
-        // 254 is the value while the played song is still being checked
-        if (previousSong == 254) {
-            this->songTimer = 110;
-        } else if (this->songTimer > 0 && --this->songTimer == 0) {
-            this->listening = false;
-            gSaveContext.dayTime = gSaveContext.skyboxTime = 0;
+    thisx->shape.rot.y += 0x500;
+    if (this->fallTimer > 0) {
+        this->fallTimer--;
+        distance = SQ(this->fallTimer / (f32)ICE_FALL_FRAMES) * 1500.0f;
+        if (this->fallTimer == 0) {
             Sfx_PlaySfxCentered(NA_SE_SY_TRE_BOX_APPEAR);
-            VeteranOverworld_Notify("The sky turns. The moon stands high above the fountain.");
         }
+    }
+    thisx->world.pos.x = sMarkPos.x + sMoonDir.x * distance;
+    thisx->world.pos.y = sMarkPos.y + 30.0f + sMoonDir.y * distance;
+    thisx->world.pos.z = sMarkPos.z + sMoonDir.z * distance;
+
+    spark.x = thisx->world.pos.x + Rand_CenteredFloat(30.0f);
+    spark.y = thisx->world.pos.y + Rand_CenteredFloat(30.0f);
+    spark.z = thisx->world.pos.z + Rand_CenteredFloat(30.0f);
+    EffectSsKiraKira_SpawnDispersed(play, &spark, &still, &still, &white, &blue, 2000, 16);
+
+    if (this->fallTimer == 0) {
+        Actor_OfferGetItem(thisx, play, GI_ARROW_ICE, 45.0f, 80.0f);
     }
 }
 
@@ -159,8 +159,8 @@ void VeteranIce_UpdateActor(Actor* thisx, PlayState* play) {
         case ICE_PLAQUE:
             UpdateReading(thisx, play, 55.0f);
             break;
-        case ICE_MOON_MARK:
-            UpdateMoonMark(this, play);
+        case ICE_PRIZE:
+            UpdatePrize(this, play);
             break;
         default:
             break;
@@ -202,6 +202,14 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
         case ICE_PLAQUE:
             DrawStone(play, sIcePlaqueDL, false);
             break;
+        case ICE_PRIZE:
+            OPEN_DISPS(play->state.gfxCtx);
+            Matrix_Scale(0.5f, 0.5f, 0.5f, MTXMODE_APPLY);
+            func_8002EBCC(thisx, play, 0);
+            func_8002ED80(thisx, play, 0);
+            GetItem_Draw(play, GID_ARROW_ICE);
+            CLOSE_DISPS(play->state.gfxCtx);
+            break;
         default:
             if (LINK_IS_ADULT && play->actorCtx.lensActive && VeteranOverworld_IceStage() == 2) {
                 OPEN_DISPS(play->state.gfxCtx);
@@ -224,7 +232,9 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
 
 // The windmill's east wall is two triangles of the room's model, drawn by one command. That command is swapped for
 // our own copy of the wall, identical to look at, whose doorway can be left out.
-#define ICE_WALL_COMMAND 84
+#define ICE_WALL_COMMAND 83
+// What that command holds in the game's own model
+#define ICE_WALL_COMMAND_W0 0x06101214
 // The game's vertices for the wall and the triangles drawn after it, 20 into its file, 32 of them
 #define ICE_WALL_VERTICES "__OTR__scenes/shared/spot01_scene/spot01_room_0Vtx_009220"
 #define ICE_WALL_PATCH "veteranAlcove"
@@ -279,7 +289,9 @@ static void OpenWall(PlayState* play) {
         Gfx call = gsSPDisplayList(sWallDL);
         Gfx restore = gsSPVertex(vertices + 20, 32, 0);
 
-        if (vertices == NULL) {
+        // Leave the wall alone, and solid, if the model is not the one expected
+        if (vertices == NULL ||
+            (u32)ResourceMgr_LoadGfxByName(sWallLists[0])[ICE_WALL_COMMAND].words.w0 != ICE_WALL_COMMAND_W0) {
             return;
         }
         sWallDL[ARRAY_COUNT(sWallDL) - 2] = restore;
@@ -343,28 +355,31 @@ static void SpawnProp(PlayState* play, const Vec3f* pos, s16 yaw, IcePropType ty
     }
 }
 
-// The direction in which the moon is drawn
-static Vec3f MoonDirection(PlayState* play) {
-    Vec3f dir = { -play->envCtx.sunPos.x, -play->envCtx.sunPos.y, -play->envCtx.sunPos.z };
-    f32 length = sqrtf(SQ(dir.x) + SQ(dir.y) + SQ(dir.z));
+static s32 OnMoonMark(PlayState* play) {
+    Player* player = GET_PLAYER(play);
 
-    if (length > 1.0f) {
-        dir.x /= length;
-        dir.y /= length;
-        dir.z /= length;
-    }
-    return dir;
+    return LINK_IS_ADULT && VeteranOverworld_IceStage() == 2 && play->sceneNum == SCENE_ZORAS_FOUNTAIN &&
+           SQ(player->actor.world.pos.x - sMarkPos.x) + SQ(player->actor.world.pos.z - sMarkPos.z) < SQ(MARK_RADIUS);
 }
 
-s32 VeteranIce_OnMoonMark(void) {
-    Player* player;
-
-    if (gPlayState == NULL || VeteranOverworld_IceStage() != 2 || !LINK_IS_ADULT ||
-        gPlayState->sceneNum != SCENE_ZORAS_FOUNTAIN) {
+// The Sun's Song on the mark calls up the moon where the shot needs it, instead of the usual change of day
+s32 VeteranIce_CatchSunsSong(PlayState* play) {
+    if (!OnMoonMark(play)) {
         return false;
     }
-    player = GET_PLAYER(gPlayState);
-    return SQ(player->actor.world.pos.x - sMarkPos.x) + SQ(player->actor.world.pos.z - sMarkPos.z) < SQ(MARK_RADIUS);
+    sMoonUp = true;
+    gSaveContext.dayTime = gSaveContext.skyboxTime = 0;
+    Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
+    VeteranOverworld_Notify("Night falls. The moon peers through the gap in the cliffs.");
+    return true;
+}
+
+s32 VeteranIce_SummonedMoon(PlayState* play, Vec3f* direction) {
+    if (!sMoonUp || play->sceneNum != SCENE_ZORAS_FOUNTAIN) {
+        return false;
+    }
+    *direction = sMoonDir;
+    return true;
 }
 
 // An arrow loosed from the mark, aimed at the moon while it stands high
@@ -374,7 +389,6 @@ static void WatchForShot(PlayState* play) {
     static s16 sAimYaw;
     Player* player = GET_PLAYER(play);
     Actor* arrow;
-    Vec3f moon;
     f32 aimDot;
 
     if (player->heldActor != NULL && player->heldActor->id == ACTOR_EN_ARROW) {
@@ -392,39 +406,25 @@ static void WatchForShot(PlayState* play) {
     }
     sNocked = NULL;
     // Put away rather than shot
-    if (arrow == NULL || arrow->id != ACTOR_EN_ARROW || arrow->parent != NULL || !VeteranIce_OnMoonMark()) {
+    if (arrow == NULL || arrow->id != ACTOR_EN_ARROW || arrow->parent != NULL || !sMoonUp || !OnMoonMark(play)) {
         return;
     }
 
-    moon = MoonDirection(play);
-    aimDot = Math_SinS(sAimYaw) * Math_CosS(sAimPitch) * moon.x - Math_SinS(sAimPitch) * moon.y +
-             Math_CosS(sAimYaw) * Math_CosS(sAimPitch) * moon.z;
-    if (moon.y > 0.9f && aimDot > MOON_AIM_COS) {
+    aimDot = Math_SinS(sAimYaw) * Math_CosS(sAimPitch) * sMoonDir.x - Math_SinS(sAimPitch) * sMoonDir.y +
+             Math_CosS(sAimYaw) * Math_CosS(sAimPitch) * sMoonDir.z;
+    if (aimDot > MOON_AIM_COS) {
+        sFallPending = true;
         VeteranOverworld_SetIceStage(3);
         Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
-        VeteranOverworld_Notify("Your arrow climbs into the moonlight. Something settles onto the platform nearby.");
+        VeteranOverworld_Notify("Your arrow climbs into the moonlight. Something falls from it towards you.");
     }
 }
 
+// Until they are taken, the arrows wait on the mark
 static void UpdateReward(PlayState* play) {
-    Actor* chest;
-
-    if (!LINK_IS_ADULT || VeteranOverworld_IceStage() < 3 ||
-        Find(play, ACTORCAT_CHEST, ACTOR_EN_BOX, ICE_CHEST_PARAMS) != NULL) {
-        return;
+    if (LINK_IS_ADULT && VeteranOverworld_IceStage() >= 3 && !Flags_GetTreasure(play, ICE_PRIZE_FLAG)) {
+        SpawnProp(play, &sMarkPos, 0, ICE_PRIZE);
     }
-    // Once opened it is left as an empty chest on later visits
-    sSpawning = true;
-    chest = Actor_Spawn(&play->actorCtx, play, ACTOR_EN_BOX, sChestPos.x, sChestPos.y, sChestPos.z, 0, CHEST_YAW, 0,
-                        ICE_CHEST_PARAMS);
-    sSpawning = false;
-    if (chest != NULL) {
-        Sfx_PlaySfxCentered(NA_SE_SY_TRE_BOX_APPEAR);
-    }
-}
-
-s32 VeteranIce_IsSpawning(void) {
-    return sSpawning;
 }
 
 void VeteranIce_Update(PlayState* play) {

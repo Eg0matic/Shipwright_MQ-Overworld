@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "13"
+#define VETERAN_BUILD "14"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -685,7 +685,7 @@ static void RegisterVeteranOverworld() {
 
     // The fortress does not load the boulder's object itself
     COND_VB_SHOULD(VB_SPAWN_ACTOR_WITHOUT_OBJECT, enabled, {
-        if (sSpawningCasing || VeteranGrave_IsSpawning() || VeteranIce_IsSpawning()) {
+        if (sSpawningCasing || VeteranGrave_IsSpawning()) {
             *should = true;
         }
     });

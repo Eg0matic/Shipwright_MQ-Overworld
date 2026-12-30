@@ -5,6 +5,7 @@
 #include "textures/icon_item_static/icon_item_static.h"
 #include "soh_assets.h"
 
+#include "soh/Enhancements/VeteranIce.h"
 #include "soh/Enhancements/gameplaystats.h"
 #include "soh/Enhancements/custom-message/CustomMessageInterfaceAddon.h"
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
@@ -6852,6 +6853,11 @@ void Interface_Update(PlayState* play) {
             sHBAScoreDigits[2]++;
             sHBAScoreDigits[3] -= 10;
         }
+    }
+
+    if (gSaveContext.sunsSongState == SUNSSONG_START && VeteranIce_CatchSunsSong(play)) {
+        gSaveContext.sunsSongState = SUNSSONG_INACTIVE;
+        play->msgCtx.ocarinaMode = OCARINA_MODE_04;
     }
 
     if (gSaveContext.sunsSongState != SUNSSONG_INACTIVE) {

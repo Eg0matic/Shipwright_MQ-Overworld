@@ -7,7 +7,6 @@
 #include <libultraship/libultra.h>
 #include "global.h"
 #include "soh/Enhancements/VeteranOverworld.h"
-#include "soh/Enhancements/VeteranIce.h"
 #include "soh/Enhancements/VeteranMasks.h"
 
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
@@ -12628,7 +12627,7 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
     } else { // First person with weapon
         // Y Axis
         // The midnight moon stands a little higher than Link can usually aim
-        temp1 = (this->stateFlags1 & PLAYER_STATE1_ON_HORSE) ? 3500 : (VeteranIce_OnMoonMark() ? 15600 : 14000);
+        temp1 = (this->stateFlags1 & PLAYER_STATE1_ON_HORSE) ? 3500 : 14000;
 
         if (GameInteractor_Should(VB_PLAYER_AIM_WITH_LEFT_STICK, true, this)) {
             temp3 += ((sControlInput->rel.stick_y >= 0) ? 1 : -1) *

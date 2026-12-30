@@ -1,6 +1,7 @@
 #pragma once
 
 #include <libultraship/libultra.h>
+#include "z64math.h"
 
 struct Actor;
 struct PlayState;
@@ -24,10 +25,10 @@ s32 VeteranIce_InstanceSize(void);
 void VeteranIce_Update(struct PlayState* play);
 // Puts the windmill wall back as the game made it.
 void VeteranIce_CloseWall(void);
-// True while the reward chest is being spawned without its usual object.
-s32 VeteranIce_IsSpawning(void);
-// Grown Link is standing on the revealed mark, so may aim almost straight up.
-s32 VeteranIce_OnMoonMark(void);
+// Takes the Sun's Song for the quest when it is played on the moon mark.
+s32 VeteranIce_CatchSunsSong(struct PlayState* play);
+// Where the summoned moon should be drawn, if it has been called up.
+s32 VeteranIce_SummonedMoon(struct PlayState* play, Vec3f* direction);
 
 // Kept on the save by VeteranOverworld.cpp: 0 none, 1 tablet read, 2 plaque read, 3 moon struck.
 s32 VeteranOverworld_IceStage(void);

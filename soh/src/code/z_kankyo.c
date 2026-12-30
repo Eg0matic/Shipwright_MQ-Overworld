@@ -3,6 +3,7 @@
 #include "vt.h"
 #include "objects/gameplay_keep/gameplay_keep.h"
 #include "objects/gameplay_field_keep/gameplay_field_keep.h"
+#include "soh/Enhancements/VeteranIce.h"
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
@@ -1376,20 +1377,28 @@ void Environment_DrawSunAndMoon(PlayState* play) {
         gSPVertex(POLY_OPA_DISP++, vertices, 4, 0);
         gSP2Triangles(POLY_OPA_DISP++, 0, 1, 2, 0, 2, 1, 3, 0);
 
-        Matrix_Translate(play->view.eye.x - play->envCtx.sunPos.x, play->view.eye.y - play->envCtx.sunPos.y,
-                         play->view.eye.z - play->envCtx.sunPos.z, MTXMODE_NEW);
+        Vec3f summoned;
+        s32 isSummoned = VeteranIce_SummonedMoon(play, &summoned);
+
+        if (isSummoned) {
+            Matrix_Translate(play->view.eye.x + summoned.x * 3000.0f, play->view.eye.y + summoned.y * 3000.0f,
+                             play->view.eye.z + summoned.z * 3000.0f, MTXMODE_NEW);
+        } else {
+            Matrix_Translate(play->view.eye.x - play->envCtx.sunPos.x, play->view.eye.y - play->envCtx.sunPos.y,
+                             play->view.eye.z - play->envCtx.sunPos.z, MTXMODE_NEW);
+        }
 
         color = -y / 120.0f;
         color = CLAMP_MIN(color, 0.0f);
 
-        scale = -15.0f * color + 25.0f;
+        scale = isSummoned ? 15.0f : -15.0f * color + 25.0f;
         scale *= CVarGetFloat(CVAR_COSMETIC("Moon.Size"), 1.0f);
         Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
 
         temp = -y / 80.0f;
         temp = CLAMP_MAX(temp, 1.0f);
 
-        alpha = temp * 255.0f;
+        alpha = isSummoned ? 255.0f : temp * 255.0f;
 
         if (alpha > 0.0f) {
             gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD);

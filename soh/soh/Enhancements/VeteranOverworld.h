@@ -26,6 +26,8 @@ s32 VeteranOverworld_BlockPushSpeed(void);
 s32 VeteranOverworld_HasMagicBoomerang(void);
 // Medigoron has reforged the Kokiri Sword, which now does double damage.
 s32 VeteranOverworld_HasReforgedSword(void);
+// The Master Sword upgrade has been found: half as much damage again.
+s32 VeteranOverworld_HasMasterUpgrade(void);
 // The chest is our locked one, and Link cannot open it yet.
 s32 VeteranOverworld_ChestIsLocked(struct Actor* chest);
 #ifdef __cplusplus

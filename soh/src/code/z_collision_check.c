@@ -2996,6 +2996,12 @@ static s32 CollisionCheck_IsReforgedSword(u32 dmgFlags) {
            VeteranOverworld_HasReforgedSword();
 }
 
+// The keener Master Sword hits half as hard again, rounded up
+static s32 CollisionCheck_IsKeenMasterSword(u32 dmgFlags) {
+    return dmgFlags != 0 && !(dmgFlags & ~(DMG_SLASH_MASTER | DMG_SPIN_MASTER | DMG_JUMP_MASTER)) &&
+           VeteranOverworld_HasMasterUpgrade();
+}
+
 /**
  * Apply AC damage effect
  */
@@ -3033,6 +3039,9 @@ void CollisionCheck_ApplyDamage(PlayState* play, CollisionCheckContext* colChkCt
     }
     if (CollisionCheck_IsReforgedSword(info->acHitInfo->toucher.dmgFlags)) {
         damage *= 2;
+    }
+    if (CollisionCheck_IsKeenMasterSword(info->acHitInfo->toucher.dmgFlags)) {
+        damage = (s32)(damage * 3 + 1) / 2;
     }
     if (!(collider->acFlags & AC_HARD)) {
         collider->actor->colChkInfo.damage += damage;
@@ -3663,6 +3672,9 @@ u8 CollisionCheck_GetSwordDamage(s32 dmgFlags, PlayState* play) {
 
     if (CollisionCheck_IsReforgedSword(dmgFlags)) {
         damage *= 2;
+    }
+    if (CollisionCheck_IsKeenMasterSword(dmgFlags)) {
+        damage = (damage * 3 + 1) / 2;
     }
 
     if (CVarGetInteger(CVAR_ENHANCEMENT("IvanCoopModeEnabled"), 0)) {

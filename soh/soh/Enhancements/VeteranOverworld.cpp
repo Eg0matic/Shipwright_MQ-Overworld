@@ -4,6 +4,7 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ActorDB.h"
 #include "soh/Enhancements/VeteranGrave.h"
+#include "soh/Enhancements/VeteranIce.h"
 #include "soh/Enhancements/VeteranItemName.h"
 #include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Notification/Notification.h"
@@ -51,6 +52,8 @@ enum Charm : uint8_t {
     CHARM_GORON = 1 << 2,
     CHARM_HERO_MASK = 1 << 3,
     CHARM_STONE_MASK = 1 << 4,
+    // The Training Ground's reward, a keener Master Sword
+    CHARM_MASTER_EDGE = 1 << 5,
 };
 
 static uint8_t sCharms = CHARM_NONE;
@@ -78,6 +81,10 @@ static std::string sQuestMessage;
 static uint8_t sCasingBroken = 0;
 static uint8_t sGraveBlockGone = 0;
 static bool sCodexDug = false;
+// How far the Ice Arrows quest has got
+static uint8_t sIceStage = 0;
+// The Training Ground's final chest, once its Ice Arrows have been swapped out
+static s16 sEdgeChestParams = -1;
 
 // The locked chest on the prison roof of Gerudo Fortress, its stone casing, and the flags they use.
 // 0x3A is a temporary switch flag, so breaking the casing is remembered in our own save data.
@@ -109,6 +116,22 @@ extern "C" s32 VeteranOverworld_HasFoxCharm(void) {
 
 extern "C" s32 VeteranOverworld_HasGoronCharm(void) {
     return HasCharm(CHARM_GORON);
+}
+
+extern "C" s32 VeteranOverworld_HasMasterUpgrade(void) {
+    return HasCharm(CHARM_MASTER_EDGE);
+}
+
+extern "C" s32 VeteranOverworld_IceStage(void) {
+    return sIceStage;
+}
+
+extern "C" void VeteranOverworld_SetIceStage(s32 stage) {
+    sIceStage = stage;
+}
+
+extern "C" void VeteranOverworld_Notify(const char* message) {
+    Notification::Emit({ .message = message });
 }
 
 extern "C" s32 VeteranOverworld_ClimbSpeed(void) {
@@ -194,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "9"
+#define VETERAN_BUILD "10"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -234,6 +257,13 @@ static void UpdateTestShortcuts() {
     Input* input = &gPlayState->state.input[0];
 
     if (!CHECK_BTN_ALL(input->cur.button, BTN_L)) {
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
+        static const char* iceNames[] = { "not started", "tablet read", "plaque read", "moon struck" };
+        sIceStage = (sIceStage + 1) % ARRAY_COUNT(iceNames);
+        Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
+        Notification::Emit({ .message = std::string("Ice Arrows quest: ") + iceNames[sIceStage] });
         return;
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT)) {
@@ -334,6 +364,66 @@ static void BuildCodexMessage(u16* textId, bool* loadFromMessageTable) {
     sCodexDug = false;
 }
 
+// The sunken tablet and the hidden plaque. Reading each in turn moves the Ice Arrows quest on.
+static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
+    if (*textId != VETERAN_TEXT_TABLET && *textId != VETERAN_TEXT_PLAQUE) {
+        return;
+    }
+    std::string text;
+    if (*textId == VETERAN_TEXT_TABLET) {
+        if (!LINK_IS_ADULT || !Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) {
+            text = "An old tablet, caked in silt. Only clear, deep water would show its words.";
+        } else if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) != EQUIP_VALUE_BOOTS_IRON) {
+            text = "The water tugs at you. You can't hold still long enough to read.";
+        } else {
+            sIceStage = MAX(sIceStage, 1);
+            text = "An arrow of %bfrost%w sleeps in the moon's keeping.^Its keeper's words are hidden %yhigh behind "
+                   "the turning sails%w of the Sheikah's village, where only a child would think to look.";
+        }
+    } else if (LINK_IS_ADULT) {
+        text = "A plaque, set low. It was made to be read by someone smaller.";
+    } else if (!gPlayState->actorCtx.lensActive) {
+        text = "It is too dim to make out. Truer sight might help.";
+    } else if (sIceStage == 0) {
+        text = "The plaque is blank, as if waiting for words first read elsewhere.";
+    } else {
+        sIceStage = MAX(sIceStage, 2);
+        text = "Stand where the %bfish god%w was fed, grown, and with eyes that see the truth.^Sing the %pprincess's "
+               "song%w upon my mark, and when I stand highest, send an arrow to me.";
+    }
+    CustomMessage msg(text, text, text);
+    msg.AutoFormat();
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
+}
+
+static void RegisterVeteranIceProp() {
+    if (gVeteranIceActorId >= 0) {
+        return;
+    }
+    ActorDBInit entry = {
+        "En_VeteranIce",
+        "Veteran Overworld Ice Arrows prop",
+        -1,
+        ACTORCAT_BG,
+        (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED),
+        OBJECT_GAMEPLAY_KEEP,
+        static_cast<u32>(VeteranIce_InstanceSize()),
+        (ActorFunc)VeteranIce_Init,
+        (ActorFunc)VeteranIce_Destroy,
+        (ActorFunc)VeteranIce_UpdateActor,
+        (ActorFunc)VeteranIce_Draw,
+        nullptr,
+    };
+    gVeteranIceActorId = ActorDB::Instance->AddEntry(entry).entry.id;
+}
+
+static void UpdateIceQuest() {
+    // Actors can only be registered once the game is running
+    RegisterVeteranIceProp();
+    VeteranIce_Update(gPlayState);
+}
+
 // L + D-Pad Up cycles none, Hero's Mask, Stone Mask (those found); never alongside a vanilla mask
 static void UpdateOwnMasks() {
     Player* player = GET_PLAYER(gPlayState);
@@ -399,6 +489,9 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
             text = "You found the %gHero's Mask%w!^Hold L and press D-Pad Up to wear it.^"
                    "Targeted enemies show their health.";
             break;
+        case CHARM_MASTER_EDGE:
+            text = "You found the %rTemple Whetstone%w!^Your Master Sword now strikes half as hard again.";
+            break;
         default:
             text = "You found the %gStone Mask%w!^Hold L and press D-Pad Up to change masks.^"
                    "Roaming monsters will leave you be.";
@@ -422,6 +515,7 @@ static void InitCharms(bool isDebug) {
     sCasingBroken = 0;
     sCodexDug = false;
     sGraveBlockGone = 0;
+    sIceStage = 0;
 }
 
 static void LoadCharms() {
@@ -431,6 +525,7 @@ static void LoadCharms() {
     SaveManager::Instance->LoadData("magicBoomerang", sMagicBoomerang, (uint8_t)0);
     SaveManager::Instance->LoadData("casingBroken", sCasingBroken, (uint8_t)0);
     SaveManager::Instance->LoadData("graveBlockGone", sGraveBlockGone, (uint8_t)0);
+    SaveManager::Instance->LoadData("iceStage", sIceStage, (uint8_t)0);
 }
 
 static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullSave) {
@@ -440,6 +535,7 @@ static void SaveCharms(const SaveContext& saveContext, int sectionID, bool fullS
     SaveManager::Instance->SaveData("magicBoomerang", sMagicBoomerang);
     SaveManager::Instance->SaveData("casingBroken", sCasingBroken);
     SaveManager::Instance->SaveData("graveBlockGone", sGraveBlockGone);
+    SaveManager::Instance->SaveData("iceStage", sIceStage);
 }
 
 static void RegisterVeteranSaveData() {
@@ -506,6 +602,8 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnPlayerUpdate, enabled, UpdateTestShortcuts);
     COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
     COND_HOOK(OnOpenText, enabled, BuildCodexMessage);
+    COND_HOOK(OnOpenText, enabled, BuildIceMessage);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateIceQuest);
     COND_VB_SHOULD(VB_BE_VALID_GRAVEDIGGING_SPOT, enabled, {
         if (*should && sSwordStage == SWORD_NEEDS_CODEX) {
             sSwordStage = SWORD_CODEX;
@@ -516,6 +614,7 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnSceneInit, enabled, [](int16_t sceneNum) {
         sJustForged = false;
         VeteranGrave_OnSceneInit(sceneNum);
+        sEdgeChestParams = -1;
     });
 
     COND_VB_SHOULD(VB_CHEST_SET_TREASURE_FLAG, enabled, {
@@ -538,6 +637,9 @@ static void RegisterVeteranOverworld() {
         }
         if (IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {
             GrantCharm(CHARM_STONE_MASK);
+        }
+        if (gPlayState->sceneNum == SCENE_GERUDO_TRAINING_GROUND && chest->dyna.actor.params == sEdgeChestParams) {
+            GrantCharm(CHARM_MASTER_EDGE);
         }
     });
 
@@ -570,7 +672,7 @@ static void RegisterVeteranOverworld() {
 
     // The fortress does not load the boulder's object itself
     COND_VB_SHOULD(VB_SPAWN_ACTOR_WITHOUT_OBJECT, enabled, {
-        if (sSpawningCasing || VeteranGrave_IsSpawning()) {
+        if (sSpawningCasing || VeteranGrave_IsSpawning() || VeteranIce_IsSpawning()) {
             *should = true;
         }
     });
@@ -593,6 +695,13 @@ static void RegisterVeteranOverworld() {
             IsChest(&chest->dyna.actor, SCENE_GORON_CITY, GC_MAZE_CENTER_CHEST_PARAMS) ||
             IsChest(&chest->dyna.actor, SCENE_DEATH_MOUNTAIN_TRAIL, DMT_WALL_CHEST_PARAMS)) {
             SetChestItem(chest, GI_RUPEE_GREEN);
+            return;
+        }
+        // The Training Ground gives up its Ice Arrows, which have their own quest, for the sword upgrade
+        if (gPlayState->sceneNum == SCENE_GERUDO_TRAINING_GROUND &&
+            ((chest->dyna.actor.params >> 5) & 0x7F) == GI_ARROW_ICE) {
+            SetChestItem(chest, GI_RUPEE_GREEN);
+            sEdgeChestParams = chest->dyna.actor.params;
             return;
         }
         if (gPlayState->sceneNum != SCENE_GROTTOS) {

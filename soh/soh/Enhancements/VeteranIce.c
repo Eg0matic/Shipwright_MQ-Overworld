@@ -20,7 +20,7 @@ typedef struct {
     DynaPolyActor dyna;
     ColliderCylinder collider;
     u8 listening;
-    u8 lastSong;
+    s16 lastSong;
     s16 songTimer;
 } VeteranIce;
 

@@ -127,7 +127,7 @@ extern "C" s32 VeteranOverworld_IceStage(void) {
 }
 
 extern "C" void VeteranOverworld_SetIceStage(s32 stage) {
-    sIceStage = stage;
+    sIceStage = static_cast<uint8_t>(stage);
 }
 
 extern "C" void VeteranOverworld_Notify(const char* message) {
@@ -261,7 +261,7 @@ static void UpdateTestShortcuts() {
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_DDOWN)) {
         static const char* iceNames[] = { "not started", "tablet read", "plaque read", "moon struck" };
-        sIceStage = (sIceStage + 1) % ARRAY_COUNT(iceNames);
+        sIceStage = static_cast<uint8_t>((sIceStage + 1) % ARRAY_COUNT(iceNames));
         Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
         Notification::Emit({ .message = std::string("Ice Arrows quest: ") + iceNames[sIceStage] });
         return;
@@ -376,7 +376,7 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
         } else if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) != EQUIP_VALUE_BOOTS_IRON) {
             text = "The water tugs at you. You can't hold still long enough to read.";
         } else {
-            sIceStage = MAX(sIceStage, 1);
+            sIceStage = static_cast<uint8_t>(MAX(sIceStage, 1));
             text = "An arrow of %bfrost%w sleeps in the moon's keeping.^Its keeper's words are hidden %yhigh behind "
                    "the turning sails%w of the Sheikah's village, where only a child would think to look.";
         }
@@ -387,7 +387,7 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
     } else if (sIceStage == 0) {
         text = "The plaque is blank, as if waiting for words first read elsewhere.";
     } else {
-        sIceStage = MAX(sIceStage, 2);
+        sIceStage = static_cast<uint8_t>(MAX(sIceStage, 2));
         text = "Stand where the %bfish god%w was fed, grown, and with eyes that see the truth.^Sing the %pprincess's "
                "song%w upon my mark, and when I stand highest, send an arrow to me.";
     }

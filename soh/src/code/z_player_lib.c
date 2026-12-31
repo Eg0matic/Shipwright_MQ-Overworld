@@ -2045,6 +2045,16 @@ u8 sPauseModelGroupBySword[] = {
     PLAYER_MODELGROUP_BGS,              // PLAYER_SWORD_BIGGORON
 };
 
+static s32 sDrawPauseReforgedSword = false;
+
+// What we add to the pause screen's Link
+static void Player_PostLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* arg) {
+    VeteranBoots_PostLimbDraw(play, limbIndex, dList, rot, arg);
+    if (limbIndex == PLAYER_LIMB_L_HAND && sDrawPauseReforgedSword && *dList != NULL) {
+        VeteranSword_Draw(play);
+    }
+}
+
 s32 Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* arg) {
     u8* playerSwordAndShield = arg;
     // SOH: Ensure positive value from playerSwordAndShield[] to avoid OOB array access.
@@ -2096,6 +2106,16 @@ s32 Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Ve
     }
 
     dLists = &sPlayerDListGroups[type][gSaveContext.linkAge];
+
+    // The reforged sword: the bare fist here, and our own sword after it
+    if (limbIndex == PLAYER_LIMB_L_HAND) {
+        sDrawPauseReforgedSword = VeteranOverworld_HasReforgedSword() && !LINK_IS_ADULT &&
+                                  type == PLAYER_MODELTYPE_LH_SWORD && playerSwordAndShield[0] == PLAYER_SWORD_KOKIRI;
+        if (sDrawPauseReforgedSword) {
+            dLists = &gPlayerLeftHandClosedDLs[gSaveContext.linkAge];
+            dListOffset = 0;
+        }
+    }
     *dList = dLists[dListOffset];
 
     GameInteractor_Should(VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE, true, limbIndex, dList, GET_PLAYER(play), play);
@@ -2230,7 +2250,7 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
     gSPSegment(POLY_OPA_DISP++, 0x0C, gCullBackDList);
 
     Player_DrawImpl(play, skelAnime->skeleton, skelAnime->jointTable, skelAnime->dListCount, 0, tunic, boots, 0,
-                    Player_OverrideLimbDrawPause, VeteranBoots_PostLimbDraw, &playerSwordAndShield);
+                    Player_OverrideLimbDrawPause, Player_PostLimbDrawPause, &playerSwordAndShield);
 
     if (VeteranOverworld_WearingPegasusBoots()) {
         VeteranBoots_Draw(play);

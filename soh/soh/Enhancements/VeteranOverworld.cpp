@@ -222,7 +222,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "22"
+#define VETERAN_BUILD "23"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {
@@ -265,6 +265,17 @@ static void UpdateBootsIcon(bool pegasus) {
         made = true;
     }
     gItemIcons[ITEM_BOOTS_KOKIRI] = pegasus ? static_cast<void*>(wingedIcon) : plainIcon;
+}
+
+// The reforged sword has its own icon in the inventory and on the B button
+static void UpdateSwordIcon(bool reforged) {
+    static void* plainIcon = nullptr;
+
+    if (plainIcon == nullptr) {
+        plainIcon = gItemIcons[ITEM_SWORD_KOKIRI];
+    }
+    gItemIcons[ITEM_SWORD_KOKIRI] =
+        reforged ? const_cast<void*>(static_cast<const void*>(sReforgedSwordIcon)) : plainIcon;
 }
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
@@ -724,7 +735,9 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnPlayerUpdate, enabled, UpdateGraveyard);
     COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBoomerangIcon(sMagicBoomerang != 0); });
     COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBootsIcon(HasCharm(CHARM_RABBIT)); });
+    COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateSwordIcon(sSwordStage == SWORD_REFORGED); });
     if (!enabled) {
+        UpdateSwordIcon(false);
         UpdateBootsIcon(false);
     }
     if (!enabled) {
@@ -738,6 +751,10 @@ static void RegisterVeteranOverworld() {
         if (namedItem == ITEM_BOOTS_KOKIRI && HasCharm(CHARM_RABBIT) && gSaveContext.language == LANGUAGE_ENG) {
             *should = true;
             memcpy(gPlayState->pauseCtx.nameSegment, sPegasusBootsName, sizeof(sPegasusBootsName));
+        }
+        if (namedItem == ITEM_SWORD_KOKIRI && sSwordStage == SWORD_REFORGED && gSaveContext.language == LANGUAGE_ENG) {
+            *should = true;
+            memcpy(gPlayState->pauseCtx.nameSegment, sReforgedSwordName, sizeof(sReforgedSwordName));
         }
         if (namedItem == ITEM_BOOMERANG && sMagicBoomerang && gSaveContext.language == LANGUAGE_ENG) {
             *should = true;

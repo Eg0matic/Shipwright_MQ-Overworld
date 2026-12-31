@@ -222,17 +222,47 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "20"
+#define VETERAN_BUILD "21"
 
-// The Pegasus Boots take the Kokiri Boots' place in the inventory once found
+// Lays one straight-alpha RGBA pixel over another
+static void BlendOver(uint8_t* under, const uint8_t* over) {
+    s32 alpha = over[3];
+    s32 kept = under[3] * (255 - alpha) / 255;
+    s32 total = alpha + kept;
+
+    if (total == 0) {
+        return;
+    }
+    for (s32 i = 0; i < 3; i++) {
+        under[i] = static_cast<uint8_t>((over[i] * alpha + under[i] * kept) / total);
+    }
+    under[3] = static_cast<uint8_t>(total);
+}
+
+// The Pegasus Boots take the Kokiri Boots' place in the inventory once found. Their icon is the game's own
+// Kokiri Boots with our wings painted behind and in front
 static void UpdateBootsIcon(bool pegasus) {
+    static uint32_t wingedIcon[32 * 32];
     static void* plainIcon = nullptr;
+    static bool made = false;
 
     if (plainIcon == nullptr) {
         plainIcon = gItemIcons[ITEM_BOOTS_KOKIRI];
     }
-    gItemIcons[ITEM_BOOTS_KOKIRI] =
-        pegasus ? const_cast<void*>(static_cast<const void*>(sPegasusBootsIcon)) : plainIcon;
+    if (pegasus && !made) {
+        const uint8_t* source = static_cast<const uint8_t*>(ResourceGetDataByName(static_cast<const char*>(plainIcon)));
+        if (source == nullptr) {
+            return;
+        }
+        uint8_t* out = reinterpret_cast<uint8_t*>(wingedIcon);
+        memcpy(out, sPegasusWingBack, sizeof(wingedIcon));
+        for (size_t i = 0; i < sizeof(wingedIcon); i += 4) {
+            BlendOver(&out[i], &source[i]);
+            BlendOver(&out[i], &sPegasusWingFront[i]);
+        }
+        made = true;
+    }
+    gItemIcons[ITEM_BOOTS_KOKIRI] = pegasus ? static_cast<void*>(wingedIcon) : plainIcon;
 }
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found

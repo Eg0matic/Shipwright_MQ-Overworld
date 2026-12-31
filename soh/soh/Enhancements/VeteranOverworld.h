@@ -3,6 +3,8 @@
 #include <libultraship/libultra.h>
 
 struct Actor;
+struct PlayState;
+struct Player;
 
 #define CVAR_VETERAN_NAME CVAR_ENHANCEMENT("VeteranOverworld")
 
@@ -40,6 +42,8 @@ s32 VeteranOverworld_HasMagicBoomerang(void);
 s32 VeteranOverworld_HasReforgedSword(void);
 // The Master Sword upgrade has been found: half as much damage again.
 s32 VeteranOverworld_HasMasterUpgrade(void);
+// Draws one of our rewards over Link's head in place of the green rupee that stands in for it.
+s32 VeteranOverworld_DrawHeldItem(struct PlayState* play, struct Player* player);
 // The chest is our locked one, and Link cannot open it yet.
 s32 VeteranOverworld_ChestIsLocked(struct Actor* chest);
 #ifdef __cplusplus

@@ -6,12 +6,17 @@
 #include "soh/Enhancements/VeteranGrave.h"
 #include "soh/Enhancements/VeteranIce.h"
 #include "soh/Enhancements/VeteranItemName.h"
+#include "soh/Enhancements/VeteranItems.h"
 #include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Notification/Notification.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
 #include "soh/OTRGlobals.h"
 #include "soh/SaveManager.h"
 #include "soh/ShipInit.hpp"
+
+#include <string>
+#include <utility>
+#include <vector>
 
 extern "C" {
 extern PlayState* gPlayState;
@@ -81,6 +86,29 @@ static std::string sQuestMessage;
 static uint8_t sCasingBroken = 0;
 static uint8_t sGraveBlockGone = 0;
 static bool sCodexDug = false;
+// The reward Link is holding up, or about to
+static s32 sHeldItem = VETERAN_ITEM_NONE;
+static bool sHeldSeen = false;
+// Rewards that come out of a conversation, waiting for Link to be free to hold them up
+static std::vector<std::pair<s32, std::string>> sItemQueue;
+
+static void HoldItem(s32 item) {
+    sHeldItem = item;
+    sHeldSeen = false;
+}
+
+static void QueueItem(s32 item, const std::string& message) {
+    sItemQueue.push_back({ item, message });
+}
+
+extern "C" s32 VeteranOverworld_DrawHeldItem(PlayState* play, Player* player) {
+    if (sHeldItem == VETERAN_ITEM_NONE || player->getItemEntry.modIndex != MOD_NONE ||
+        player->getItemEntry.getItemId != GI_RUPEE_GREEN) {
+        return 0;
+    }
+    VeteranItems_Draw(play, sHeldItem);
+    return 1;
+}
 // How far the Ice Arrows quest has got
 static uint8_t sIceStage = 0;
 // The Training Ground's final chest, once its Ice Arrows have been swapped out
@@ -227,6 +255,8 @@ static void UpdateStarChest() {
     }
 }
 
+static bool sShoesShown = false;
+
 // A page of our own after Malon's speech about the cow
 static void BuildHorseshoeMessage(u16* textId, bool* loadFromMessageTable) {
     if (*textId != 0x208F || gSaveContext.language != LANGUAGE_ENG) {
@@ -238,11 +268,15 @@ static void BuildHorseshoeMessage(u16* textId, bool* loadFromMessageTable) {
     if (end == std::string::npos) {
         return;
     }
-    CustomMessage present("^Epona gets a present too: the %yGolden&Horseshoes%w! She gallops faster now.");
+    CustomMessage present("^And Epona gets a present too!");
     present.Format();
     CustomMessage msg(speech.substr(0, end) + present.GetEnglish(MF_RAW));
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
+    if (!sShoesShown) {
+        sShoesShown = true;
+        QueueItem(VETERAN_ITEM_HORSESHOES, "You got the %yGolden Horseshoes%w!^Epona gallops faster now.");
+    }
 }
 
 // Riding, warp songs and Farore's Wind void the Running Man's race
@@ -285,18 +319,18 @@ static void BuildRunnerMessage(u16* textId, bool* loadFromMessageTable) {
         return;
     }
     std::string text =
-        "Huff... puff... You're here already?! Nobody has ever beaten me!^Take these. You've earned them.^"
-        "You got the %gPegasus Boots%w!^They replace your Kokiri Boots. You run faster while you wear "
-        "them.";
+        "Huff... puff... You're here already?! Nobody has ever beaten me!^Take these. You've earned them.";
     CustomMessage msg(text, text, text);
     msg.AutoFormat();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
     sCharms |= CHARM_RABBIT;
+    QueueItem(VETERAN_ITEM_PEGASUS_BOOTS,
+              "You got the %gPegasus Boots%w!^They replace your Kokiri Boots. You run faster while you wear them.");
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "26"
+#define VETERAN_BUILD "27"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {
@@ -382,6 +416,37 @@ static void UpdateBoomerangIcon(bool magic) {
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
 // L + D-Pad Left moves the sword quest on one step, L + C-Up gives or takes the Pegasus Boots,
 // L + C-Left marks Malon's race won or not
+// Hands queued rewards to Link once he is free, and forgets what he holds once he has put it away
+static void UpdateHeldItems() {
+    Player* player = GET_PLAYER(gPlayState);
+    bool holding = player->stateFlags1 & PLAYER_STATE1_GETTING_ITEM;
+
+    if (sHeldItem != VETERAN_ITEM_NONE) {
+        if (holding) {
+            if (!sHeldSeen && !sItemQueue.empty() && sItemQueue.front().first == sHeldItem) {
+                sItemQueue.erase(sItemQueue.begin());
+            }
+            sHeldSeen = true;
+            return;
+        }
+        if (sHeldSeen) {
+            sHeldItem = VETERAN_ITEM_NONE;
+        }
+    }
+
+    if (sItemQueue.empty() || holding || sPendingMessage != CHARM_NONE || gPlayState->transitionTrigger != 0 ||
+        Message_GetState(&gPlayState->msgCtx) != TEXT_STATE_NONE || Player_InBlockingCsMode(gPlayState, player) ||
+        (player->stateFlags1 &
+         (PLAYER_STATE1_ON_HORSE | PLAYER_STATE1_IN_ITEM_CS | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_IN_WATER)) ||
+        !(player->actor.bgCheckFlags & 1)) {
+        return;
+    }
+    if (GiveItemEntryWithoutActor(gPlayState, ItemTable_RetrieveEntry(MOD_NONE, GI_RUPEE_GREEN))) {
+        HoldItem(sItemQueue.front().first);
+        sQuestMessage = sItemQueue.front().second;
+    }
+}
+
 static void UpdateTestShortcuts() {
     // In quest order, which is not the order of their numbers
     static const uint8_t order[] = { SWORD_NONE,  SWORD_KEY,     SWORD_STAR_METAL, SWORD_NEEDS_CODEX,
@@ -409,6 +474,18 @@ static void UpdateTestShortcuts() {
         }
         Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
         Notification::Emit({ .message = std::string("Golden Horseshoes (and Malon's race): ") + (won ? "no" : "yes") });
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_CRIGHT)) {
+        // Shows each held-up model in turn, without granting anything
+        static const char* itemNames[] = { "Pegasus Boots", "Golden Horseshoes",  "Magic Boomerang", "Gerudo key",
+                                           "Star Metal",    "Swordsmith's Codex", "Reforged Sword",  "Temple Whetstone",
+                                           "Goron Charm",   "Fox Charm",          "Hero's Mask",     "Stone Mask" };
+        static size_t next = 0;
+        if (sItemQueue.empty()) {
+            QueueItem(static_cast<s32>(next) + 1, std::string("Preview: %g") + itemNames[next] + "%w");
+            next = (next + 1) % ARRAY_COUNT(itemNames);
+        }
         return;
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
@@ -489,7 +566,8 @@ static void BuildMedigoronMessage(u16* textId, bool* loadFromMessageTable) {
             text = "Still hammering! Go for a walk.";
         } else {
             sSwordStage = SWORD_REFORGED;
-            text = "Done! Your %gKokiri Sword%w is reforged.^It cuts twice as deep now.";
+            text = "Done! The finest work I've ever done. Here, take it.";
+            QueueItem(VETERAN_ITEM_REFORGED_SWORD, "You got the %gReforged Kokiri Sword%w!^It cuts twice as deep now.");
         }
     } else {
         return;
@@ -506,13 +584,13 @@ static void BuildCodexMessage(u16* textId, bool* loadFromMessageTable) {
     if (!sCodexDug || *textId != 0x501A) {
         return;
     }
-    std::string text = "Dampe's shovel strikes a rotten box... Inside is a %pSwordsmith's Codex%w!^"
-                       "A Goron smith will want to see this.";
+    std::string text = "Dampe's shovel strikes a rotten box... There's something inside...";
     CustomMessage msg(text, text, text);
     msg.AutoFormat();
     msg.LoadIntoFont();
     *loadFromMessageTable = false;
     sCodexDug = false;
+    QueueItem(VETERAN_ITEM_CODEX, "You got the %pSwordsmith's Codex%w!^A Goron smith will want to see this.");
 }
 
 // The sunken tablet and the hidden plaque. Reading each in turn moves the Ice Arrows quest on.
@@ -628,6 +706,25 @@ static void GrantCharm(Charm charm) {
     if (!(sCharms & charm)) {
         sCharms |= charm;
         sPendingMessage = charm;
+        switch (charm) {
+            case CHARM_FOX:
+                HoldItem(VETERAN_ITEM_FOX_CHARM);
+                break;
+            case CHARM_GORON:
+                HoldItem(VETERAN_ITEM_GORON_CHARM);
+                break;
+            case CHARM_HERO_MASK:
+                HoldItem(VETERAN_ITEM_HERO_MASK);
+                break;
+            case CHARM_STONE_MASK:
+                HoldItem(VETERAN_ITEM_STONE_MASK);
+                break;
+            case CHARM_MASTER_EDGE:
+                HoldItem(VETERAN_ITEM_WHETSTONE);
+                break;
+            default:
+                break;
+        }
     }
 }
 
@@ -687,6 +784,9 @@ static void InitCharms(bool isDebug) {
     sCodexDug = false;
     sGraveBlockGone = 0;
     sIceStage = 0;
+    sItemQueue.clear();
+    sHeldItem = VETERAN_ITEM_NONE;
+    sShoesShown = false;
 }
 
 static void LoadCharms() {
@@ -773,6 +873,7 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnPlayerUpdate, enabled, UpdateBootsRace);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateOwnMasks);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateTestShortcuts);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateHeldItems);
     COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
     COND_HOOK(OnOpenText, enabled, BuildCodexMessage);
     COND_HOOK(OnOpenText, enabled, BuildIceMessage);
@@ -798,11 +899,13 @@ static void RegisterVeteranOverworld() {
         EnBox* chest = va_arg(args, EnBox*);
         if (VeteranGrave_IsCaveChest(gPlayState, &chest->dyna.actor)) {
             sMagicBoomerang = 1;
+            HoldItem(VETERAN_ITEM_BOOMERANG);
             sQuestMessage = "You found the %bMagic Boomerang%w!^It returns at once and can strike three foes.";
             *should = false;
         }
         if (IsStarChest(&chest->dyna.actor)) {
             sSwordStage = SWORD_STAR_METAL;
+            HoldItem(VETERAN_ITEM_STAR_METAL);
             sQuestMessage = "You found a lump of %rstar metal%w!^A Goron smith might know what to do with it.";
             *should = false;
         }
@@ -940,6 +1043,7 @@ static void RegisterVeteranOverworld() {
         if (frog->songIndex == FROG_CHOIR_SONG && frog->reward == GI_HEART_PIECE) {
             if (sSwordStage == SWORD_NONE) {
                 sSwordStage = SWORD_KEY;
+                HoldItem(VETERAN_ITEM_GERUDO_KEY);
                 sQuestMessage = "The frogs cough up a %rrusty key%w bearing the mark of the Gerudo!";
                 frog->reward = GI_RUPEE_GREEN;
             } else {

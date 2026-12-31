@@ -11506,3 +11506,24 @@ void VeteranMasks_Draw(PlayState* play, MtxF* head, s32 hero) {
 
     CLOSE_DISPS(play->state.gfxCtx);
 }
+
+void VeteranMasks_DrawHeld(PlayState* play, s32 hero) {
+    // The models are built in the head limb's space, facing along x: centre and turn them to face out
+    static const struct {
+        f32 x, y;
+    } sCentre[] = { { 945.0f, -596.0f }, { 1035.0f, -596.0f }, { 795.0f, -377.0f }, { 795.0f, -497.0f } };
+    s32 index = (hero ? 2 : 0) + (LINK_IS_ADULT ? 1 : 0);
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Matrix_Push();
+    Matrix_Scale(0.05f, 0.05f, 0.05f, MTXMODE_APPLY);
+    Matrix_RotateY(-M_PI / 2.0f, MTXMODE_APPLY);
+    Matrix_Translate(-sCentre[index].x, -sCentre[index].y, 0.0f, MTXMODE_APPLY);
+    Gfx_SetupDL_25Opa(play->state.gfxCtx);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    gSPDisplayList(POLY_OPA_DISP++, sMasks[index].dl);
+    Matrix_Pop();
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}

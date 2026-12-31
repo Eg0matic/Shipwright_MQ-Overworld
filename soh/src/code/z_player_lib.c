@@ -1679,7 +1679,7 @@ void Player_DrawGetItemImpl(PlayState* play, Player* this, Vec3f* refPos, s32 dr
         Randomizer_DrawTriforcePieceGI(play, this->getItemEntry);
     } else if (this->getItemEntry.drawFunc != NULL) {
         this->getItemEntry.drawFunc(play, &this->getItemEntry);
-    } else {
+    } else if (!VeteranOverworld_DrawHeldItem(play, this)) {
         GetItem_Draw(play, drawIdPlusOne - 1);
     }
 

@@ -222,7 +222,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "21"
+#define VETERAN_BUILD "22"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {
@@ -240,7 +240,7 @@ static void BlendOver(uint8_t* under, const uint8_t* over) {
 }
 
 // The Pegasus Boots take the Kokiri Boots' place in the inventory once found. Their icon is the game's own
-// Kokiri Boots with our wings painted behind and in front
+// Kokiri Boots, moved over to make room, with our wing at the heel
 static void UpdateBootsIcon(bool pegasus) {
     static uint32_t wingedIcon[32 * 32];
     static void* plainIcon = nullptr;
@@ -255,9 +255,11 @@ static void UpdateBootsIcon(bool pegasus) {
             return;
         }
         uint8_t* out = reinterpret_cast<uint8_t*>(wingedIcon);
-        memcpy(out, sPegasusWingBack, sizeof(wingedIcon));
+        // The boots sit two pixels further left than in the game's icon
+        for (size_t y = 0; y < 32; y++) {
+            memcpy(&out[y * 32 * 4], &source[(y * 32 + 2) * 4], 30 * 4);
+        }
         for (size_t i = 0; i < sizeof(wingedIcon); i += 4) {
-            BlendOver(&out[i], &source[i]);
             BlendOver(&out[i], &sPegasusWingFront[i]);
         }
         made = true;

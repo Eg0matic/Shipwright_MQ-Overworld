@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "17"
+#define VETERAN_BUILD "18"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -366,6 +366,16 @@ static void BuildCodexMessage(u16* textId, bool* loadFromMessageTable) {
 
 // The sunken tablet and the hidden plaque. Reading each in turn moves the Ice Arrows quest on.
 static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
+    // The game's message for the Ice Arrows speaks of a Gerudo treasure, but here they come from the moon
+    if (*textId == VETERAN_TEXT_ICE_ARROWS) {
+        std::string prize = "You got the %cIce Arrows%w!^Frost from the moon's own keeping. Ready them with your bow, "
+                            "and what they strike will freeze.";
+        CustomMessage msg(prize, prize, prize, TEXTBOX_TYPE_BLUE);
+        msg.AutoFormat(ITEM_ARROW_ICE);
+        msg.LoadIntoFont();
+        *loadFromMessageTable = false;
+        return;
+    }
     if (*textId != VETERAN_TEXT_TABLET && *textId != VETERAN_TEXT_PLAQUE) {
         return;
     }

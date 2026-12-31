@@ -9,6 +9,8 @@ struct PlayState;
 // Our own text numbers, replaced as the textbox opens
 #define VETERAN_TEXT_TABLET 0x7F10
 #define VETERAN_TEXT_PLAQUE 0x7F11
+// The game's own "You got the Ice Arrows" message
+#define VETERAN_TEXT_ICE_ARROWS 0x71
 
 #ifdef __cplusplus
 extern "C" {

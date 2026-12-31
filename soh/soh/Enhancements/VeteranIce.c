@@ -44,6 +44,8 @@ static const Vec3f sMoonDir = { 0.9611f, 0.2756f, 0.0168f };
 // Marks the arrows as taken, in the fountain's chest flags
 #define ICE_PRIZE_FLAG 0x1E
 #define ICE_FALL_FRAMES 60
+// Two seconds between the shot and anything happening
+#define ICE_FALL_DELAY 40
 #define MARK_RADIUS 70.0f
 // How close to the middle of the moon the aim has to be, as the cosine of 8 degrees
 #define MOON_AIM_COS 0.99f
@@ -82,7 +84,7 @@ void VeteranIce_Init(Actor* thisx, PlayState* play) {
             sMoonUp = false;
             break;
         case ICE_PRIZE:
-            this->fallTimer = sFallPending ? ICE_FALL_FRAMES : 0;
+            this->fallTimer = sFallPending ? ICE_FALL_FRAMES + ICE_FALL_DELAY : 0;
             sFallPending = false;
             break;
         default:
@@ -128,6 +130,14 @@ static void UpdatePrize(VeteranIce* this, PlayState* play) {
     thisx->shape.rot.y += 0x500;
     if (this->fallTimer > 0) {
         this->fallTimer--;
+        // Nothing shows while the arrow is still on its way up
+        if (this->fallTimer > ICE_FALL_FRAMES) {
+            return;
+        }
+        if (this->fallTimer == ICE_FALL_FRAMES) {
+            Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
+            VeteranOverworld_Notify("Something falls from the moon towards you.");
+        }
         distance = SQ(this->fallTimer / (f32)ICE_FALL_FRAMES) * 1500.0f;
         if (this->fallTimer == 0) {
             Sfx_PlaySfxCentered(NA_SE_SY_TRE_BOX_APPEAR);
@@ -207,6 +217,9 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
             }
             break;
         case ICE_PRIZE:
+            if (((VeteranIce*)thisx)->fallTimer > ICE_FALL_FRAMES) {
+                break;
+            }
             OPEN_DISPS(play->state.gfxCtx);
             Matrix_Scale(0.5f, 0.5f, 0.5f, MTXMODE_APPLY);
             func_8002EBCC(thisx, play, 0);
@@ -419,8 +432,6 @@ static void WatchForShot(PlayState* play) {
     if (aimDot > MOON_AIM_COS) {
         sFallPending = true;
         VeteranOverworld_SetIceStage(3);
-        Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
-        VeteranOverworld_Notify("Your arrow climbs into the moonlight. Something falls from it towards you.");
     }
 }
 

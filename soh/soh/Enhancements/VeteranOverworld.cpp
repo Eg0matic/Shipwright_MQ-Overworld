@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "15"
+#define VETERAN_BUILD "16"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -387,8 +387,6 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
     } else if (LINK_IS_ADULT) {
         text = "Thick vines have smothered a plaque. They won't give.^Their stems are woody, but not ancient. There "
                "was a time when this wall stood bare.";
-    } else if (!gPlayState->actorCtx.lensActive) {
-        text = "It is too dim to make out. Truer sight might help.";
     } else if (sIceStage == 0) {
         text = "The plaque is blank, as if waiting for words first read elsewhere.";
     } else {

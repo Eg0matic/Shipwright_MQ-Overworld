@@ -13,6 +13,8 @@ extern "C" {
 s32 VeteranOverworld_IsActive(void);
 // The charm has been found on this save.
 s32 VeteranOverworld_HasRabbitCharm(void);
+// The charm is held and the boots it stands for are on.
+s32 VeteranOverworld_WearingPegasusBoots(void);
 s32 VeteranOverworld_HasFoxCharm(void);
 s32 VeteranOverworld_HasGoronCharm(void);
 // The Hero's Mask is on Link's face.

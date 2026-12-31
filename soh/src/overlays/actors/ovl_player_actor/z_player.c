@@ -7,6 +7,7 @@
 #include <libultraship/libultra.h>
 #include "global.h"
 #include "soh/Enhancements/VeteranOverworld.h"
+#include "soh/Enhancements/VeteranBoots.h"
 #include "soh/Enhancements/VeteranMasks.h"
 
 #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
@@ -12389,6 +12390,11 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
 
         if (CVarGetInteger(CVAR_GENERAL("FixIceTrapWithBunnyHood"), 1))
             Matrix_Pop();
+    }
+
+    if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && !GameInteractor_InvisibleLinkActive() &&
+        VeteranOverworld_WearingPegasusBoots()) {
+        VeteranBoots_Draw(play);
     }
 
     if ((overrideLimbDraw == Player_OverrideLimbDrawGameplayDefault) && (this->currentMask == PLAYER_MASK_NONE) &&

@@ -110,6 +110,11 @@ extern "C" s32 VeteranOverworld_HasRabbitCharm(void) {
     return HasCharm(CHARM_RABBIT);
 }
 
+// The Rabbit Charm on the save: its speed now belongs to the boots, so it goes with them
+extern "C" s32 VeteranOverworld_WearingPegasusBoots(void) {
+    return HasCharm(CHARM_RABBIT) && CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_KOKIRI;
+}
+
 extern "C" s32 VeteranOverworld_HasFoxCharm(void) {
     return HasCharm(CHARM_FOX);
 }
@@ -217,7 +222,18 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "18"
+#define VETERAN_BUILD "19"
+
+// The Pegasus Boots take the Kokiri Boots' place in the inventory once found
+static void UpdateBootsIcon(bool pegasus) {
+    static void* plainIcon = nullptr;
+
+    if (plainIcon == nullptr) {
+        plainIcon = gItemIcons[ITEM_BOOTS_KOKIRI];
+    }
+    gItemIcons[ITEM_BOOTS_KOKIRI] =
+        pegasus ? const_cast<void*>(static_cast<const void*>(sPegasusBootsIcon)) : plainIcon;
+}
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -247,7 +263,7 @@ static void UpdateBoomerangIcon(bool magic) {
 }
 
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
-// L + D-Pad Left moves the sword quest on one step
+// L + D-Pad Left moves the sword quest on one step, L + C-Up gives or takes the Pegasus Boots
 static void UpdateTestShortcuts() {
     // In quest order, which is not the order of their numbers
     static const uint8_t order[] = { SWORD_NONE,  SWORD_KEY,     SWORD_STAR_METAL, SWORD_NEEDS_CODEX,
@@ -264,6 +280,12 @@ static void UpdateTestShortcuts() {
         sIceStage = static_cast<uint8_t>((sIceStage + 1) % ARRAY_COUNT(iceNames));
         Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
         Notification::Emit({ .message = std::string("Ice Arrows quest: ") + iceNames[sIceStage] });
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
+        sCharms ^= CHARM_RABBIT;
+        Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
+        Notification::Emit({ .message = std::string("Pegasus Boots: ") + ((sCharms & CHARM_RABBIT) ? "yes" : "no") });
         return;
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_DRIGHT)) {
@@ -496,7 +518,8 @@ static void BuildCharmMessage(u16* textId, bool* loadFromMessageTable) {
     std::string text;
     switch (sPendingMessage) {
         case CHARM_RABBIT:
-            text = "You found the %gRabbit Charm%w!^You now run faster.";
+            text =
+                "You found the %gPegasus Boots%w!^They replace your Kokiri Boots. You run faster while you wear them.";
             break;
         case CHARM_FOX:
             text = "You found the %gFox Charm%w!^You now climb and crawl faster.";
@@ -668,6 +691,10 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnPlayerUpdate, enabled, UpdateStarChest);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateGraveyard);
     COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBoomerangIcon(sMagicBoomerang != 0); });
+    COND_HOOK(OnPlayerUpdate, enabled, []() { UpdateBootsIcon(HasCharm(CHARM_RABBIT)); });
+    if (!enabled) {
+        UpdateBootsIcon(false);
+    }
     if (!enabled) {
         UpdateBoomerangIcon(false);
     }
@@ -676,6 +703,10 @@ static void RegisterVeteranOverworld() {
 
     COND_VB_SHOULD(VB_DRAW_CUSTOM_ITEM_NAME, enabled, {
         u32 namedItem = va_arg(args, u32);
+        if (namedItem == ITEM_BOOTS_KOKIRI && HasCharm(CHARM_RABBIT) && gSaveContext.language == LANGUAGE_ENG) {
+            *should = true;
+            memcpy(gPlayState->pauseCtx.nameSegment, sPegasusBootsName, sizeof(sPegasusBootsName));
+        }
         if (namedItem == ITEM_BOOMERANG && sMagicBoomerang && gSaveContext.language == LANGUAGE_ENG) {
             *should = true;
             memcpy(gPlayState->pauseCtx.nameSegment, sMagicBoomerangName, sizeof(sMagicBoomerangName));

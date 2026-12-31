@@ -4,6 +4,7 @@
 #include "objects/object_link_boy/object_link_boy.h"
 #include "objects/object_link_child/object_link_child.h"
 #include "overlays/actors/ovl_Demo_Effect/z_demo_effect.h"
+#include "soh/Enhancements/VeteranBoots.h"
 #include "soh/Enhancements/VeteranMasks.h"
 #include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Enhancements/VeteranSword.h"
@@ -1801,6 +1802,13 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
 
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
     Player* this = (Player*)thisx;
+
+    // Where the Pegasus Boots' wings go
+    if (limbIndex == PLAYER_LIMB_L_FOOT) {
+        Matrix_Get(&gVeteranFootMtxF[0]);
+    } else if (limbIndex == PLAYER_LIMB_R_FOOT) {
+        Matrix_Get(&gVeteranFootMtxF[1]);
+    }
 
     if (*dList != NULL) {
         Matrix_MultVec3f(&sZeroVec, D_80160000);

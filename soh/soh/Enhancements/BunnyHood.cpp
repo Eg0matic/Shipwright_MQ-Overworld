@@ -23,7 +23,7 @@ BunnyHoodMode Ship_GetBunnyHoodMode() {
 }
 
 float Ship_GetBunnyHoodRunFactor(Player* player) {
-    if (VeteranOverworld_HasRabbitCharm() ||
+    if (VeteranOverworld_WearingPegasusBoots() ||
         (Ship_GetBunnyHoodMode() != BUNNY_HOOD_VANILLA && player->currentMask == PLAYER_MASK_BUNNY)) {
         return 1.5f;
     }

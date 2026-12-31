@@ -296,7 +296,7 @@ static void BuildRunnerMessage(u16* textId, bool* loadFromMessageTable) {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "25"
+#define VETERAN_BUILD "26"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {

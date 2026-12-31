@@ -1,6 +1,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/VeteranOverworld.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/ShipInit.hpp"
 
@@ -28,8 +29,9 @@ static bool HitByIceArrow(ColliderCylinder* cylinder) {
 }
 
 void RegisterBlueFireArrowsHooks() {
-    bool shouldRegister =
-        CVarGetInteger(CVAR_ENHANCEMENT("BlueFireArrows"), 0) || (IS_RANDO && RAND_GET_OPTION(RSK_BLUE_FIRE_ARROWS));
+    // Veteran Overworld: Ice Arrows are a late, hard-won reward there, so they also melt red ice
+    bool shouldRegister = CVarGetInteger(CVAR_ENHANCEMENT("BlueFireArrows"), 0) || VeteranOverworld_IsActive() ||
+                          (IS_RANDO && RAND_GET_OPTION(RSK_BLUE_FIRE_ARROWS));
 
     COND_ID_HOOK(OnActorInit, ACTOR_BG_BREAKWALL, shouldRegister, UpdateBlueFireCollidersBgBreakwall);
     COND_ID_HOOK(OnActorInit, ACTOR_BG_ICE_SHELTER, shouldRegister, UpdateBlueFireCollidersBgIceShelter);
@@ -53,4 +55,6 @@ void RegisterBlueFireArrowsHooks() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterBlueFireArrowsHooks, { "IS_RANDO", CVAR_ENHANCEMENT("BlueFireArrows") });
+static RegisterShipInitFunc initFunc(RegisterBlueFireArrowsHooks,
+                                     { "IS_RANDO", "IS_BOSS_RUSH", CVAR_ENHANCEMENT("BlueFireArrows"),
+                                       CVAR_VETERAN_NAME });

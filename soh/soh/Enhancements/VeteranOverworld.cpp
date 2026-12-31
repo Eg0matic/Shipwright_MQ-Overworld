@@ -217,7 +217,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "14"
+#define VETERAN_BUILD "15"
 
 // A blue copy of the boomerang's icon, swapped in once the Magic Boomerang is found
 static void UpdateBoomerangIcon(bool magic) {
@@ -385,7 +385,8 @@ static void BuildIceMessage(u16* textId, bool* loadFromMessageTable) {
                    "the turning sails%w of the Sheikah's village, where only a child would think to look.";
         }
     } else if (LINK_IS_ADULT) {
-        text = "A plaque, set low. It was made to be read by someone smaller.";
+        text = "Thick vines have smothered a plaque. They won't give.^Their stems are woody, but not ancient. There "
+               "was a time when this wall stood bare.";
     } else if (!gPlayState->actorCtx.lensActive) {
         text = "It is too dim to make out. Truer sight might help.";
     } else if (sIceStage == 0) {

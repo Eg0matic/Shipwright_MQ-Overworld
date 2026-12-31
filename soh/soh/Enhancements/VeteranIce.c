@@ -201,6 +201,10 @@ void VeteranIce_Draw(Actor* thisx, PlayState* play) {
             break;
         case ICE_PLAQUE:
             DrawStone(play, sIcePlaqueDL, false);
+            // Grown over in the seven years between
+            if (LINK_IS_ADULT) {
+                DrawStone(play, sIceVinesDL, false);
+            }
             break;
         case ICE_PRIZE:
             OPEN_DISPS(play->state.gfxCtx);

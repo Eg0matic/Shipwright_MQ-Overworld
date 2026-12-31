@@ -1377,28 +1377,20 @@ void Environment_DrawSunAndMoon(PlayState* play) {
         gSPVertex(POLY_OPA_DISP++, vertices, 4, 0);
         gSP2Triangles(POLY_OPA_DISP++, 0, 1, 2, 0, 2, 1, 3, 0);
 
-        Vec3f summoned;
-        s32 isSummoned = VeteranIce_SummonedMoon(play, &summoned);
-
-        if (isSummoned) {
-            Matrix_Translate(play->view.eye.x + summoned.x * 3000.0f, play->view.eye.y + summoned.y * 3000.0f,
-                             play->view.eye.z + summoned.z * 3000.0f, MTXMODE_NEW);
-        } else {
-            Matrix_Translate(play->view.eye.x - play->envCtx.sunPos.x, play->view.eye.y - play->envCtx.sunPos.y,
-                             play->view.eye.z - play->envCtx.sunPos.z, MTXMODE_NEW);
-        }
+        Matrix_Translate(play->view.eye.x - play->envCtx.sunPos.x, play->view.eye.y - play->envCtx.sunPos.y,
+                         play->view.eye.z - play->envCtx.sunPos.z, MTXMODE_NEW);
 
         color = -y / 120.0f;
         color = CLAMP_MIN(color, 0.0f);
 
-        scale = isSummoned ? 15.0f : -15.0f * color + 25.0f;
+        scale = -15.0f * color + 25.0f;
         scale *= CVarGetFloat(CVAR_COSMETIC("Moon.Size"), 1.0f);
         Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
 
         temp = -y / 80.0f;
         temp = CLAMP_MAX(temp, 1.0f);
 
-        alpha = isSummoned ? 255.0f : temp * 255.0f;
+        alpha = temp * 255.0f;
 
         if (alpha > 0.0f) {
             gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD);
@@ -1763,6 +1755,30 @@ void func_80074CE8(PlayState* play, u32 arg1) {
     }
 }
 
+// The moon called up by the Ice Arrows quest. Some places have no real sky and paint over the background, so it is
+// drawn after that, and before the scenery so the cliffs can still hide it.
+static void Environment_DrawSummonedMoon(PlayState* play) {
+    Vec3f direction;
+
+    if (!VeteranIce_SummonedMoon(play, &direction)) {
+        return;
+    }
+
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Matrix_Translate(play->view.eye.x + direction.x * 3000.0f, play->view.eye.y + direction.y * 3000.0f,
+                     play->view.eye.z + direction.z * 3000.0f, MTXMODE_NEW);
+    Matrix_Scale(9.0f, 9.0f, 9.0f, MTXMODE_APPLY);
+    gSPMatrix(POLY_OPA_DISP++, MATRIX_NEWMTX(play->state.gfxCtx), G_MTX_LOAD);
+    Gfx_SetupDL_51Opa(play->state.gfxCtx);
+    gDPPipeSync(POLY_OPA_DISP++);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 240, 255, 180, 255);
+    gDPSetEnvColor(POLY_OPA_DISP++, 80, 70, 20, 255);
+    gSPDisplayList(POLY_OPA_DISP++, gMoonDL);
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
 /**
  * Draw color filters over the skybox. There are two filters.
  * The first uses the global fog color, and an alpha calculated with `fogNear`.
@@ -1810,6 +1826,8 @@ void Environment_DrawSkyboxFilters(PlayState* play) {
 
         CLOSE_DISPS(play->state.gfxCtx);
     }
+
+    Environment_DrawSummonedMoon(play);
 }
 
 void Environment_DrawLightningFlash(PlayState* play, u8 red, u8 green, u8 blue, u8 alpha) {

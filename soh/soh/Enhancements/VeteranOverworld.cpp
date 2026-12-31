@@ -115,6 +115,12 @@ extern "C" s32 VeteranOverworld_WearingPegasusBoots(void) {
     return HasCharm(CHARM_RABBIT) && CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == EQUIP_VALUE_BOOTS_KOKIRI;
 }
 
+// Beating Malon's time wins the Golden Horseshoes along with the cow. The game's own flag records the win, so
+// nothing new is saved, and a save that already has the cow has the shoes
+extern "C" s32 VeteranOverworld_HasGoldenHorseshoes(void) {
+    return VeteranOverworld_IsActive() && Flags_GetEventChkInf(EVENTCHKINF_WON_COW_IN_MALONS_RACE);
+}
+
 extern "C" s32 VeteranOverworld_HasFoxCharm(void) {
     return HasCharm(CHARM_FOX);
 }
@@ -221,8 +227,26 @@ static void UpdateStarChest() {
     }
 }
 
+// A page of our own after Malon's speech about the cow
+static void BuildHorseshoeMessage(u16* textId, bool* loadFromMessageTable) {
+    if (*textId != 0x208F || gSaveContext.language != LANGUAGE_ENG) {
+        return;
+    }
+    // Her words end at the end mark, so ours go in just before it, formatted on their own to leave hers alone
+    std::string speech = CustomMessage::LoadVanillaMessageTableEntry(*textId).GetEnglish(MF_RAW);
+    size_t end = speech.rfind(CustomMessage::MESSAGE_END());
+    if (end == std::string::npos) {
+        return;
+    }
+    CustomMessage present("^Epona gets a present too: the %yGolden&Horseshoes%w! She gallops faster now.");
+    present.Format();
+    CustomMessage msg(speech.substr(0, end) + present.GetEnglish(MF_RAW));
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
+}
+
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "23"
+#define VETERAN_BUILD "24"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {
@@ -306,7 +330,8 @@ static void UpdateBoomerangIcon(bool magic) {
 }
 
 // Temporary, for testing until the new chests exist: L + D-Pad Right toggles the Magic Boomerang,
-// L + D-Pad Left moves the sword quest on one step, L + C-Up gives or takes the Pegasus Boots
+// L + D-Pad Left moves the sword quest on one step, L + C-Up gives or takes the Pegasus Boots,
+// L + C-Left marks Malon's race won or not
 static void UpdateTestShortcuts() {
     // In quest order, which is not the order of their numbers
     static const uint8_t order[] = { SWORD_NONE,  SWORD_KEY,     SWORD_STAR_METAL, SWORD_NEEDS_CODEX,
@@ -323,6 +348,17 @@ static void UpdateTestShortcuts() {
         sIceStage = static_cast<uint8_t>((sIceStage + 1) % ARRAY_COUNT(iceNames));
         Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
         Notification::Emit({ .message = std::string("Ice Arrows quest: ") + iceNames[sIceStage] });
+        return;
+    }
+    if (CHECK_BTN_ALL(input->press.button, BTN_CLEFT)) {
+        bool won = Flags_GetEventChkInf(EVENTCHKINF_WON_COW_IN_MALONS_RACE);
+        if (won) {
+            Flags_UnsetEventChkInf(EVENTCHKINF_WON_COW_IN_MALONS_RACE);
+        } else {
+            Flags_SetEventChkInf(EVENTCHKINF_WON_COW_IN_MALONS_RACE);
+        }
+        Audio_PlayActorSound2(&GET_PLAYER(gPlayState)->actor, NA_SE_SY_CORRECT_CHIME);
+        Notification::Emit({ .message = std::string("Golden Horseshoes (and Malon's race): ") + (won ? "no" : "yes") });
         return;
     }
     if (CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
@@ -688,6 +724,7 @@ static void RegisterVeteranOverworld() {
     COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
     COND_HOOK(OnOpenText, enabled, BuildCodexMessage);
     COND_HOOK(OnOpenText, enabled, BuildIceMessage);
+    COND_HOOK(OnOpenText, enabled, BuildHorseshoeMessage);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateIceQuest);
     if (!enabled) {
         VeteranIce_CloseWall();

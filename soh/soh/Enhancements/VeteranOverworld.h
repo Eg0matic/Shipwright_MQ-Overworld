@@ -13,6 +13,8 @@ extern "C" {
 s32 VeteranOverworld_IsActive(void);
 // The charm has been found on this save.
 s32 VeteranOverworld_HasRabbitCharm(void);
+// Epona gallops faster once Malon's race is won.
+s32 VeteranOverworld_HasGoldenHorseshoes(void);
 // The charm is held and the boots it stands for are on.
 s32 VeteranOverworld_WearingPegasusBoots(void);
 s32 VeteranOverworld_HasFoxCharm(void);

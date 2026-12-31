@@ -5,6 +5,7 @@
  */
 
 #include "z_en_horse.h"
+#include "soh/Enhancements/VeteranOverworld.h"
 #include "overlays/actors/ovl_En_In/z_en_in.h"
 #include "objects/object_horse/object_horse.h"
 #include "objects/object_hni/object_hni.h"
@@ -1372,7 +1373,13 @@ void EnHorse_MountedGallop(EnHorse* this, PlayState* play) {
     EnHorse_StickDirection(&this->curStick, &stickMag, &stickAngle);
 
     if (this->noInputTimer <= 0.0f) {
-        EnHorse_UpdateSpeed(this, play, 0.3f, -0.5f, 10.0f, 0.06f, 8.0f, 0x190);
+        // The Golden Horseshoes: a quarter faster at the gallop
+        f32 gallopSpeed = 8.0f;
+
+        if (this->type == HORSE_EPONA && VeteranOverworld_HasGoldenHorseshoes()) {
+            gallopSpeed = 10.0f;
+        }
+        EnHorse_UpdateSpeed(this, play, 0.3f, -0.5f, 10.0f, 0.06f, gallopSpeed, 0x190);
     } else if (this->noInputTimer > 0.0f) {
         this->noInputTimer -= 1;
         this->actor.speedXZ = 8.0f;
@@ -3498,6 +3505,10 @@ void EnHorse_Update(Actor* thisx, PlayState* play2) {
     Player* player = GET_PLAYER(play);
 
     this->lastYaw = thisx->shape.rot.y;
+    // And a faster spur from a carrot
+    if (this->type == HORSE_EPONA) {
+        this->boostSpeed = VeteranOverworld_HasGoldenHorseshoes() ? 17 : 14;
+    }
     EnHorse_UpdateStick(this, play);
     EnHorse_UpdatePlayerDir(this, play);
 

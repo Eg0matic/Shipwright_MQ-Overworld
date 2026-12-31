@@ -1803,12 +1803,7 @@ Vec3f sLeftRightFootLimbModelFootPos[] = {
 void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
     Player* this = (Player*)thisx;
 
-    // Where the Pegasus Boots' wings go
-    if (limbIndex == PLAYER_LIMB_L_FOOT) {
-        Matrix_Get(&gVeteranFootMtxF[0]);
-    } else if (limbIndex == PLAYER_LIMB_R_FOOT) {
-        Matrix_Get(&gVeteranFootMtxF[1]);
-    }
+    VeteranBoots_PostLimbDraw(play, limbIndex, dList, rot, thisx);
 
     if (*dList != NULL) {
         Matrix_MultVec3f(&sZeroVec, D_80160000);
@@ -2235,7 +2230,11 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
     gSPSegment(POLY_OPA_DISP++, 0x0C, gCullBackDList);
 
     Player_DrawImpl(play, skelAnime->skeleton, skelAnime->jointTable, skelAnime->dListCount, 0, tunic, boots, 0,
-                    Player_OverrideLimbDrawPause, NULL, &playerSwordAndShield);
+                    Player_OverrideLimbDrawPause, VeteranBoots_PostLimbDraw, &playerSwordAndShield);
+
+    if (VeteranOverworld_WearingPegasusBoots()) {
+        VeteranBoots_Draw(play);
+    }
 
     if (CVarGetInteger(CVAR_GENERAL("PauseMenuAnimatedLinkTriforce"), 0)) {
         Matrix_SetTranslateRotateYXZ(pos->x - (LINK_AGE_IN_YEARS == YEARS_ADULT ? 25 : 0),

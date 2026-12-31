@@ -8,6 +8,14 @@
 
 MtxF gVeteranFootMtxF[2];
 
+void VeteranBoots_PostLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* arg) {
+    if (limbIndex == PLAYER_LIMB_L_FOOT) {
+        Matrix_Get(&gVeteranFootMtxF[0]);
+    } else if (limbIndex == PLAYER_LIMB_R_FOOT) {
+        Matrix_Get(&gVeteranFootMtxF[1]);
+    }
+}
+
 void VeteranBoots_Draw(PlayState* play) {
     Gfx* wings[2];
     s32 i;
@@ -31,6 +39,9 @@ void VeteranBoots_Draw(PlayState* play) {
                           PRIMITIVE);
         gSPDisplayList(POLY_OPA_DISP++, wings[i]);
     }
+    // Leave culling as the rest of the frame expects it
+    gDPPipeSync(POLY_OPA_DISP++);
+    gSPSetGeometryMode(POLY_OPA_DISP++, G_CULL_BACK);
     Matrix_Pop();
 
     CLOSE_DISPS(play->state.gfxCtx);

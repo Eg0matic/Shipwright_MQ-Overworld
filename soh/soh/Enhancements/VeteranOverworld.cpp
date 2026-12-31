@@ -222,7 +222,7 @@ static void UpdateStarChest() {
 }
 
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "19"
+#define VETERAN_BUILD "20"
 
 // The Pegasus Boots take the Kokiri Boots' place in the inventory once found
 static void UpdateBootsIcon(bool pegasus) {

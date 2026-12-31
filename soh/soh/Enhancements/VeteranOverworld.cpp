@@ -245,8 +245,58 @@ static void BuildHorseshoeMessage(u16* textId, bool* loadFromMessageTable) {
     *loadFromMessageTable = false;
 }
 
+// Riding, warp songs and Farore's Wind void the Running Man's race
+static bool sRaceVoid = false;
+
+static void UpdateBootsRace() {
+    if (!(gSaveContext.eventInf[1] & 1)) {
+        sRaceVoid = false;
+        return;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    bool cheating = (player->stateFlags1 & PLAYER_STATE1_ON_HORSE) || player->itemAction == PLAYER_IA_OCARINA_FAIRY ||
+                    player->itemAction == PLAYER_IA_OCARINA_OF_TIME || player->itemAction == PLAYER_IA_FARORES_WIND;
+
+    if (cheating && !sRaceVoid && !HasCharm(CHARM_RABBIT) && gSaveContext.subTimerState != SUBTIMER_STATE_OFF) {
+        sRaceVoid = true;
+        Notification::Emit({ .message = "The race only counts on foot" });
+    }
+}
+
+extern "C" s32 VeteranOverworld_BootsRaceOpen(void) {
+    return VeteranOverworld_IsActive() && !HasCharm(CHARM_RABBIT) && (gSaveContext.eventInf[1] & 1) && !sRaceVoid &&
+           gSaveContext.subTimerSeconds < VETERAN_RACE_TARGET;
+}
+
+extern "C" void VeteranOverworld_ShowRaceTime(void) {
+    if (!VeteranOverworld_IsActive()) {
+        return;
+    }
+    auto clock = [](s32 seconds) {
+        return std::to_string(seconds / 60) + (seconds % 60 < 10 ? ":0" : ":") + std::to_string(seconds % 60);
+    };
+    Notification::Emit({ .message = "Race time " + clock(gSaveContext.subTimerSeconds) + " (target under " +
+                                    clock(VETERAN_RACE_TARGET) + ")" });
+}
+
+// The Running Man hands over the boots as he speaks
+static void BuildRunnerMessage(u16* textId, bool* loadFromMessageTable) {
+    if (*textId != VETERAN_TEXT_RUNNER) {
+        return;
+    }
+    std::string text =
+        "Huff... puff... You're here already?! Nobody has ever beaten me!^Take these. You've earned them.^"
+        "You got the %gPegasus Boots%w!^They replace your Kokiri Boots. You run faster while you wear "
+        "them.";
+    CustomMessage msg(text, text, text);
+    msg.AutoFormat();
+    msg.LoadIntoFont();
+    *loadFromMessageTable = false;
+    sCharms |= CHARM_RABBIT;
+}
+
 // Raise with every build handed out, so an old copy of the game is easy to spot
-#define VETERAN_BUILD "24"
+#define VETERAN_BUILD "25"
 
 // Lays one straight-alpha RGBA pixel over another
 static void BlendOver(uint8_t* under, const uint8_t* over) {
@@ -719,6 +769,8 @@ static void RegisterVeteranOverworld() {
     bool enabled = VeteranOverworld_IsActive();
 
     COND_HOOK(OnOpenText, enabled, BuildCharmMessage);
+    COND_HOOK(OnOpenText, enabled, BuildRunnerMessage);
+    COND_HOOK(OnPlayerUpdate, enabled, UpdateBootsRace);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateOwnMasks);
     COND_HOOK(OnPlayerUpdate, enabled, UpdateTestShortcuts);
     COND_HOOK(OnOpenText, enabled, BuildMedigoronMessage);
@@ -877,8 +929,8 @@ static void RegisterVeteranOverworld() {
     COND_VB_SHOULD(VB_SET_LOST_DOG_ITEM, enabled, {
         s16* getItemId = va_arg(args, s16*);
         if (*getItemId == GI_HEART_PIECE) {
-            *getItemId = GI_RUPEE_GREEN;
-            GrantCharm(CHARM_RABBIT);
+            // The boots she used to give are now the Running Man's prize
+            *getItemId = GI_RUPEE_PURPLE;
         }
     });
 

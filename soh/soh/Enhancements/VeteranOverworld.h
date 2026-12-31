@@ -13,6 +13,14 @@ extern "C" {
 s32 VeteranOverworld_IsActive(void);
 // The charm has been found on this save.
 s32 VeteranOverworld_HasRabbitCharm(void);
+
+// The adult Running Man's race, which now wins the Pegasus Boots. Provisional target, in seconds.
+#define VETERAN_RACE_TARGET 180
+#define VETERAN_TEXT_RUNNER 0x7F13
+// The boots are still to be won, the race has been run on foot, and there is time left.
+s32 VeteranOverworld_BootsRaceOpen(void);
+// Tells the player their time as they reach the finish.
+void VeteranOverworld_ShowRaceTime(void);
 // Epona gallops faster once Malon's race is won.
 s32 VeteranOverworld_HasGoldenHorseshoes(void);
 // The charm is held and the boots it stands for are on.

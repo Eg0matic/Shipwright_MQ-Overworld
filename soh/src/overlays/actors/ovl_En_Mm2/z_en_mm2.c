@@ -7,6 +7,7 @@
 #include "z_en_mm2.h"
 #include "vt.h"
 #include "objects/object_mm/object_mm.h"
+#include "soh/Enhancements/VeteranOverworld.h"
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
 
@@ -30,6 +31,7 @@ void EnMm2_Destroy(Actor* thisx, PlayState* play);
 void EnMm2_Update(Actor* thisx, PlayState* play);
 void EnMm2_Draw(Actor* thisx, PlayState* play);
 void func_80AAF3C0(EnMm2* this, PlayState* play);
+void func_80AAF330(EnMm2* this, PlayState* play);
 void func_80AAF57C(EnMm2* this, PlayState* play);
 void func_80AAF668(EnMm2* this, PlayState* play);
 s32 EnMm2_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* thisx);
@@ -122,6 +124,74 @@ void func_80AAEF70(EnMm2* this, PlayState* play) {
     }
 }
 
+// Beaten to the finish, he is not there yet when Link arrives: he runs in afterwards
+#define RUNNER_RUN_IN_DIST 450.0f
+#define RUNNER_PAUSE_FRAMES 60
+
+static s32 sRunnerTimer;
+
+static void EnMm2_SetHidden(EnMm2* this, s32 hidden) {
+    if (hidden) {
+        this->actor.draw = NULL;
+        this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;
+    } else {
+        this->actor.draw = EnMm2_Draw;
+        this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED;
+    }
+}
+
+// Speaks to Link unprompted, then runs off as he always does
+static void EnMm2_BeatenTalk(EnMm2* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+    if (Actor_TextboxIsClosing(&this->actor, play)) {
+        this->actor.flags &= ~ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED;
+        this->unk_1F4 |= 2;
+        this->unk_1F4 &= ~1;
+        this->unk_1F6 = 0;
+        this->mouthTexIndex = RM2_MOUTH_CLOSED;
+        EnMm2_ChangeAnim(this, RM2_ANIM_STAND, &this->previousAnimation);
+        this->actionFunc = func_80AAF330;
+    }
+}
+
+static void EnMm2_BeatenOffer(EnMm2* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+    if (Actor_ProcessTalkRequest(&this->actor, play)) {
+        this->actionFunc = EnMm2_BeatenTalk;
+        return;
+    }
+    Math_SmoothStepToS(&this->actor.shape.rot.y, this->actor.yawTowardsPlayer, 4, 0x1000, 0x100);
+    Actor_OfferTalk(&this->actor, play, 2000.0f);
+}
+
+static void EnMm2_RunIn(EnMm2* this, PlayState* play) {
+    SkelAnime_Update(&this->skelAnime);
+    this->actor.speedXZ = 10.0f;
+    this->actor.world.rot.y = this->actor.shape.rot.y = Math_Vec3f_Yaw(&this->actor.world.pos, &this->actor.home.pos);
+    if (Math_Vec3f_DistXZ(&this->actor.world.pos, &this->actor.home.pos) <= 15.0f) {
+        this->actor.speedXZ = 0.0f;
+        this->unk_1F4 |= 1;
+        this->actor.textId = VETERAN_TEXT_RUNNER;
+        this->actor.flags |= ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED;
+        EnMm2_ChangeAnim(this, RM2_ANIM_STAND, &this->previousAnimation);
+        this->actionFunc = EnMm2_BeatenOffer;
+    }
+}
+
+static void EnMm2_Beaten(EnMm2* this, PlayState* play) {
+    if (++sRunnerTimer < RUNNER_PAUSE_FRAMES) {
+        return;
+    }
+    // In from the way he later leaves, which is known to be open ground
+    this->actor.world.pos.x = this->actor.home.pos.x + Math_SinS(-0x3E80) * RUNNER_RUN_IN_DIST;
+    this->actor.world.pos.z = this->actor.home.pos.z + Math_CosS(-0x3E80) * RUNNER_RUN_IN_DIST;
+    this->actor.world.pos.y = this->actor.home.pos.y + 40.0f;
+    EnMm2_SetHidden(this, false);
+    this->mouthTexIndex = RM2_MOUTH_OPEN;
+    EnMm2_ChangeAnim(this, RM2_ANIM_RUN, &this->previousAnimation);
+    this->actionFunc = EnMm2_RunIn;
+}
+
 void EnMm2_Init(Actor* thisx, PlayState* play2) {
     EnMm2* this = (EnMm2*)thisx;
     PlayState* play = play2;
@@ -140,6 +210,7 @@ void EnMm2_Init(Actor* thisx, PlayState* play2) {
     this->actor.targetMode = 6;
     this->unk_1F4 |= 1;
     this->actor.gravity = -1.0f;
+    sRunnerTimer = 0;
     if (this->actor.params == 1) {
         this->actionFunc = func_80AAF668;
     } else {
@@ -266,6 +337,30 @@ void func_80AAF668(EnMm2* this, PlayState* play) {
     this->actor.world.rot.y = -0x3E80;
     this->actor.shape.rot.y = this->actor.world.rot.y;
     SkelAnime_Update(&this->skelAnime);
+
+    // sRunnerTimer marks that Link has reached the finish and been told his time
+    if (sRunnerTimer == 0) {
+        s32 racing = (gSaveContext.eventInf[1] & 1) && gSaveContext.subTimerState != SUBTIMER_STATE_OFF;
+
+        if (racing) {
+            EnMm2_SetHidden(this, VeteranOverworld_BootsRaceOpen());
+        }
+        if (racing && this->actor.xzDistToPlayer < 200.0f) {
+            VeteranOverworld_ShowRaceTime();
+            sRunnerTimer = 1;
+            if (VeteranOverworld_BootsRaceOpen()) {
+                if (((void)0, gSaveContext.subTimerSeconds) < HIGH_SCORE(HS_MARATHON)) {
+                    HIGH_SCORE(HS_MARATHON) = gSaveContext.subTimerSeconds;
+                }
+                this->actionFunc = EnMm2_Beaten;
+                return;
+            }
+        }
+        if (this->actor.draw == NULL) {
+            return;
+        }
+    }
+
     if (((void)0, gSaveContext.subTimerSeconds) < HIGH_SCORE(HS_MARATHON)) {
         this->actor.textId = 0x6085;
     } else {
@@ -301,7 +396,9 @@ void EnMm2_Update(Actor* thisx, PlayState* play) {
     }
     this->actionFunc(this, play);
     Collider_UpdateCylinder(&this->actor, &this->collider);
-    CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
+    if (this->actor.draw != NULL) {
+        CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
+    }
     Actor_MoveXZGravity(&this->actor);
     Actor_UpdateBgCheckInfo(play, &this->actor, 0.0f, 0.0f, 0.0f, 4);
 }

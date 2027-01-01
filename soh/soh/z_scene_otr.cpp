@@ -3,8 +3,6 @@
 #include <string>
 #include <utility>
 
-#include <ship/Context.h>
-#include <ship/resource/ResourceManager.h>
 #include <ship/resource/type/Blob.h>
 #include <spdlog/spdlog.h>
 
@@ -351,8 +349,8 @@ bool Scene_CommandEchoSettings(PlayState* play, SOH::ISceneCommand* cmd) {
         { "_AfterForest", Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP) != 0 },
         { "_AfterFire", Flags_GetEventChkInf(EVENTCHKINF_USED_FIRE_TEMPLE_BLUE_WARP) != 0 },
         { "_AfterWater", Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP) != 0 },
-        { "_AfterSpirit", CHECK_QUEST_ITEM(QUEST_MEDALLION_SPIRIT) != 0 },
-        { "_AfterShadow", CHECK_QUEST_ITEM(QUEST_MEDALLION_SHADOW) != 0 },
+        { "_AfterSpirit", Flags_GetRandomizerInf(RAND_INF_DUNGEONS_DONE_SPIRIT_TEMPLE) != 0 },
+        { "_AfterShadow", Flags_GetRandomizerInf(RAND_INF_DUNGEONS_DONE_SHADOW_TEMPLE) != 0 },
     };
 
     std::string path = header->GetInitData()->Path;
@@ -364,8 +362,8 @@ bool Scene_CommandEchoSettings(PlayState* play, SOH::ISceneCommand* cmd) {
         if (!isComplete) {
             continue;
         }
-        const auto clearedHeader = std::static_pointer_cast<SOH::Scene>(
-            Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(path + suffix));
+        const auto clearedHeader =
+            std::static_pointer_cast<SOH::Scene>(ResourceMgr_GetResourceByNameHandlingMQ((path + suffix).c_str()));
         if (clearedHeader != nullptr) {
             return clearedHeader.get();
         }

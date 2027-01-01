@@ -806,6 +806,14 @@ typedef enum {
 
     // #### `result`
     // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `**SOH::Scene` (header about to be executed)
+    VB_EXECUTE_ALTERNATE_SCENE_HEADER,
+
+    // #### `result`
+    // ```c
     // !(this->stateFlags3 & PLAYER_STATE3_PAUSE_ACTION_FUNC)
     // ```
     // #### `args`

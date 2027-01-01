@@ -1,6 +1,10 @@
 #include <memory>
 #include <cassert>
+#include <string>
+#include <utility>
 
+#include <ship/Context.h>
+#include <ship/resource/ResourceManager.h>
 #include <ship/resource/type/Blob.h>
 #include <spdlog/spdlog.h>
 
@@ -337,6 +341,39 @@ bool Scene_CommandEchoSettings(PlayState* play, SOH::ISceneCommand* cmd) {
     return false;
 }
 
+// Lets a mod replace an adult setup once a temple is complete: "<setup name>_AfterWater" and so on.
+[[nodiscard("returns the header to execute")]] static SOH::Scene* Scene_GetTempleClearedHeader(SOH::Scene* header) {
+    if ((gSaveContext.sceneLayer != SCENE_LAYER_ADULT_DAY) && (gSaveContext.sceneLayer != SCENE_LAYER_ADULT_NIGHT)) {
+        return header;
+    }
+
+    const std::pair<const char*, bool> temples[] = {
+        { "_AfterForest", Flags_GetEventChkInf(EVENTCHKINF_USED_FOREST_TEMPLE_BLUE_WARP) != 0 },
+        { "_AfterFire", Flags_GetEventChkInf(EVENTCHKINF_USED_FIRE_TEMPLE_BLUE_WARP) != 0 },
+        { "_AfterWater", Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP) != 0 },
+        { "_AfterSpirit", CHECK_QUEST_ITEM(QUEST_MEDALLION_SPIRIT) != 0 },
+        { "_AfterShadow", CHECK_QUEST_ITEM(QUEST_MEDALLION_SHADOW) != 0 },
+    };
+
+    std::string path = header->GetInitData()->Path;
+    if (path.starts_with(Ship::IResource::gAltAssetPrefix)) {
+        path.erase(0, Ship::IResource::gAltAssetPrefix.length());
+    }
+
+    for (const auto& [suffix, isComplete] : temples) {
+        if (!isComplete) {
+            continue;
+        }
+        const auto clearedHeader = std::static_pointer_cast<SOH::Scene>(
+            Ship::Context::GetRawInstance()->GetResourceManager()->LoadResource(path + suffix));
+        if (clearedHeader != nullptr) {
+            return clearedHeader.get();
+        }
+    }
+
+    return header;
+}
+
 bool Scene_CommandAlternateHeaderList(PlayState* play, SOH::ISceneCommand* cmd) {
     // SOH::SetAlternateHeaders* cmdHeaders = static_pointer_cast<SOH::SetAlternateHeaders>(cmd);
     SOH::SetAlternateHeaders* cmdHeaders = (SOH::SetAlternateHeaders*)cmd;
@@ -353,7 +390,7 @@ bool Scene_CommandAlternateHeaderList(PlayState* play, SOH::ISceneCommand* cmd) 
             std::static_pointer_cast<SOH::Scene>(cmdHeaders->headers[gSaveContext.sceneLayer - 1]).get();
 
         if (desiredHeader != nullptr) {
-            OTRScene_ExecuteCommands(play, desiredHeader);
+            OTRScene_ExecuteCommands(play, Scene_GetTempleClearedHeader(desiredHeader));
             return true;
         } else {
             // "Coughh! There is no specified dataaaaa!"
@@ -367,7 +404,7 @@ bool Scene_CommandAlternateHeaderList(PlayState* play, SOH::ISceneCommand* cmd) 
                 osSyncPrintf("\nそこで、大人の昼データを使用するでええっす！！");
 
                 if (desiredHeader != nullptr) {
-                    OTRScene_ExecuteCommands(play, desiredHeader);
+                    OTRScene_ExecuteCommands(play, Scene_GetTempleClearedHeader(desiredHeader));
                     return true;
                 }
             }
